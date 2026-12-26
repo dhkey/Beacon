@@ -26,7 +26,7 @@ Open Beacon from anywhere with a global keyboard shortcut, search installed apps
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
-    <img src="docs/images/demo-light.gif" width="720" alt="Beacon finding Safari, adding a percentage, converting currency, and browsing clipboard history">
+    <img src="docs/images/demo-light.gif" width="100%" alt="Beacon opening over the desktop, adding a percentage, translating a message, running git in the quick terminal, and opening a recent project in Zed">
   </picture>
 </p>
 
