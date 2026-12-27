@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.17.0](https://github.com/dhkey/Beacon/compare/v1.16.0...v1.17.0) (2026-12-27)
+
+
+### Features
+
+* **extensions:** let extensions send requests, run actions, and save data ([#56](https://github.com/dhkey/Beacon/issues/56)) ([4707551](https://github.com/dhkey/Beacon/commit/4707551401008a0c5e2f5c37d59d6d2526b59010))
+
+
+### Bug Fixes
+
+* **extensions:** encrypt secret settings with a keychain key ([#59](https://github.com/dhkey/Beacon/issues/59)) ([0639fb3](https://github.com/dhkey/Beacon/commit/0639fb3a12485b4d6acc149fa08527ba96f16796))
+* **extensions:** keep requests and saved values within what the person allowed ([#58](https://github.com/dhkey/Beacon/issues/58)) ([9c0052c](https://github.com/dhkey/Beacon/commit/9c0052c9937dfe4e41974cb892744e712141d02b))
+
 ## [1.16.0](https://github.com/dhkey/Beacon/compare/v1.15.0...v1.16.0) (2026-12-25)
 
 
