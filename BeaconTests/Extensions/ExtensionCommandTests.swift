@@ -210,6 +210,45 @@ struct ExtensionCommandTests {
         #expect(model.results.map(\.title) == ["Done", "Other"])
     }
 
+    @Test(arguments: [true, false])
+    func resumableCommandsStayWhileTheLauncherIsClosed(isResumable: Bool) async throws {
+        let end = sandbox.root.appending(path: "end")
+        let manager = try sandbox.installedManager(
+            .recentItems(commands: [.init(id: "open-recent", title: "Open Recent", resumable: isResumable)]),
+            script: """
+                beacon.registerCommand("open-recent", () => [
+                  { title: "Alpha", action: { type: "run", action: "start" } },
+                ]);
+                beacon.registerAction("start", () => {
+                  beacon.show([{ title: "Half", action: { type: "close" } }]);
+                  while (!beacon.fileExists("\(end.path)"));
+                  return [{ title: "Done", action: { type: "close" } }];
+                });
+                """
+        )
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        try await waitUntilLoaded(model)
+        model.runSelected()
+        try await waitUntil { model.results.map(\.title) == ["Half"] }
+
+        model.runSelected()
+        model.prepareForPresentation()
+        try Data().write(to: end)
+        guard isResumable else {
+            #expect(model.commandSession == nil)
+            return
+        }
+        #expect(model.commandSession?.isLoading == true)
+        try await waitUntilLoaded(model)
+        model.prepareForPresentation()
+        #expect(model.results.map(\.title) == ["Done"])
+
+        model.runSelected()
+        model.prepareForPresentation()
+        #expect(model.commandSession == nil)
+    }
+
     @Test func showingItemsKeepsTheSelection() async throws {
         let manager = try sandbox.installedManager()
         let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)

@@ -11,6 +11,7 @@ struct ExtensionCommandSession: Identifiable {
     let commandID: String
     let isLive: Bool
     let liveDelay: Duration
+    let isResumable: Bool
     let extensionName: String
     let title: String
     let placeholder: String
@@ -31,6 +32,7 @@ struct ExtensionCommandSession: Identifiable {
         commandID = command.id
         isLive = command.live ?? false
         liveDelay = .seconds(command.liveDelay ?? 0.6)
+        isResumable = command.resumable ?? false
         // A live command waits for the person to type.
         isLoading = !isLive
         extensionName = manifest.name
@@ -48,7 +50,12 @@ struct ExtensionCommandSession: Identifiable {
         items = []
         errorMessage = nil
         isLoading = true
-        isFinished = true
+        isFinished = !isResumable
+    }
+
+    /// Using a result ends the command, unless it can be resumed and still runs.
+    mutating func useResult() {
+        isFinished = !(isResumable && isLoading)
     }
 
     /// Gets a new identifier, so the outcome of an action that still runs is ignored.

@@ -16,6 +16,8 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
         var live: Bool?
         /// The seconds without typing after which a live command runs.
         var liveDelay: Double?
+        /// Whether the command stays as it is when the person closes the launcher, until they use one of its results.
+        var resumable: Bool?
     }
 
     /// Something the person enters on the extension's page in Beacon Settings.

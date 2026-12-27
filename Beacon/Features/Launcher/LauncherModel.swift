@@ -107,9 +107,9 @@ final class LauncherModel {
 
 extension LauncherModel {
     /// Starts on the home page, but returns to the terminal as it was, because a program may still run in it, and to a
-    /// live command, so that a text is not lost when the launcher loses the focus.
+    /// live or resumable command, so that a text or a result is not lost when the launcher loses the focus.
     func prepareForPresentation() {
-        if isShowingTerminal || hasUnfinishedText {
+        if isShowingTerminal || hasUnfinishedCommand {
             closeOptions()
             errorMessage = nil
         } else {
@@ -118,8 +118,9 @@ extension LauncherModel {
         applications.refresh()
     }
 
-    private var hasUnfinishedText: Bool {
-        guard let session = commandSession, session.isLive, !session.isFinished else { return false }
+    private var hasUnfinishedCommand: Bool {
+        guard let session = commandSession, session.isLive || session.isResumable,
+              !session.isFinished else { return false }
         // The extension may have been updated or uninstalled in the meantime.
         return extensions.installedExtension(withID: session.installedExtension.id) == session.installedExtension
     }

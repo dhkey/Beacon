@@ -138,7 +138,7 @@ extension LauncherModel {
             return
         }
         if var session = commandSession {
-            session.isFinished = true
+            session.useResult()
             updateCommandSession(session)
         }
         dismiss()
