@@ -90,6 +90,7 @@ final class LauncherModel {
         calculations.onChange = { [weak self] in self?.rebuildResults() }
         updater.onChange = { [weak self] in self?.rebuildResults() }
         extensions.onInstalledExtensionsChanged = { [weak self] in self?.reloadExtensionResults() }
+        commandRunner.onShow = { [weak self] session, items in self?.show(items, in: session) }
         commandRunner.onFinish = { [weak self] session, outcome in self?.finish(session, with: outcome) }
         imagePreviewer.onUnreadableImage = { [weak self] in self?.showUnreadableImageError() }
         terminal.onEnd = { [weak self] message in self?.closeTerminal(showing: message) }

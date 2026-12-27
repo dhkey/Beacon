@@ -5,6 +5,7 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
     var read: [String] = []
     var applications: [String] = []
     var hosts: [String] = []
+    var servers: [String] = []
     /// Whether the script may send data to the addresses in the extension's settings.
     var send = false
     /// Whether the script may send every kind of request to these addresses and everything below them.
@@ -12,11 +13,12 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
 
     init(
         read: [String] = [], applications: [String] = [], hosts: [String] = [],
-        send: Bool = false, request: Bool = false
+        servers: [String] = [], send: Bool = false, request: Bool = false
     ) {
         self.read = read
         self.applications = applications
         self.hosts = hosts
+        self.servers = servers
         self.send = send
         self.request = request
     }
@@ -26,6 +28,7 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
         read = try container.decodeIfPresent([String].self, forKey: .read) ?? []
         applications = try container.decodeIfPresent([String].self, forKey: .applications) ?? []
         hosts = try container.decodeIfPresent([String].self, forKey: .hosts) ?? []
+        servers = try container.decodeIfPresent([String].self, forKey: .servers) ?? []
         send = try container.decodeIfPresent(Bool.self, forKey: .send) ?? false
         request = try container.decodeIfPresent(Bool.self, forKey: .request) ?? false
     }
@@ -36,6 +39,7 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
         Set(read).subtracting(other.read)
             .union(Set(applications).subtracting(other.applications))
             .union(Set(hosts).subtracting(other.hosts))
+            .union(Set(servers).subtracting(other.servers))
             .union(send && !other.send ? [Self.sendName] : [])
             .union(request && !other.request ? [Self.requestName] : [])
     }
@@ -44,7 +48,8 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
     static let requestName = "Requests"
 
     func validate() throws {
-        guard read.count <= 10, applications.count <= 10, hosts.count <= 10 else {
+        guard read.count <= 10, applications.count <= 10, hosts.count <= 10,
+              servers.count <= 10 else {
             throw ExtensionError.invalidManifest("The extension asks for too many permissions.")
         }
         for path in read where !Self.isReadablePath(path) {
@@ -53,7 +58,7 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
         for application in applications where !Self.isAllowedApplication(application) {
             throw ExtensionError.invalidManifest("Extensions may not ask to open items in “\(application)”.")
         }
-        for host in hosts where !Self.isValidHost(host) {
+        for host in hosts + servers where !Self.isValidHost(host) {
             throw ExtensionError.invalidManifest("“\(host)” is not a valid host.")
         }
     }

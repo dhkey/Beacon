@@ -39,11 +39,12 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
         var optional: Bool?
         /// Whether an address works like a password, as those of many webhooks do.
         var secret: Bool?
+        var `default`: String?
 
         /// Beacon encrypts secret values and does not show them again.
         var isSecret: Bool { type == .secret || secret == true }
 
-        var isRequired: Bool { optional != true }
+        var isRequired: Bool { optional != true && `default` == nil }
 
         func headerValue(for secret: String) -> String {
             scheme.map { "\($0) \(secret)" } ?? secret
@@ -102,12 +103,25 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
               settings.compactMap(\.scheme).allSatisfy(Self.isValidToken) else {
             throw ExtensionError.invalidManifest("The settings are not valid.")
         }
+        let defaultHosts = try settings.compactMap { setting in try setting.default.map { try Self.host(of: $0, for: setting) } }
+        guard Set(defaultHosts) == Set(permissions?.servers ?? []) else {
+            throw ExtensionError.invalidManifest("The permissions must name the servers of the default addresses, and no others.")
+        }
         let hasAddress = settings.contains { $0.type == .url }
         let usesAddresses = permissions?.usesAddresses ?? false
         let hasSecret = settings.contains { $0.type == .secret }
         guard usesAddresses == hasAddress, hasAddress || !hasSecret else {
             throw ExtensionError.invalidManifest("Secrets need an address, and an address and the permission to send data or requests need each other.")
         }
+    }
+
+    private static func host(of address: String, for setting: Setting) throws -> String {
+        guard setting.type == .url, !setting.isSecret,
+              ExtensionSettings.value(from: address, for: .url) == address,
+              let url = URL(string: address), url.port == nil, let host = url.host() else {
+            throw ExtensionError.invalidManifest("The default of “\(setting.id)” is not valid.")
+        }
+        return host
     }
 
     private static func isValidHeader(_ name: String) -> Bool {

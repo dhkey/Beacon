@@ -61,6 +61,26 @@ struct ExtensionSettingsTests {
         ])
     }
 
+    @Test func defaultAddressesAreUsedUntilThePersonEntersAnother() throws {
+        let permissions = ExtensionPermissions(servers: ["speed.example.com"], request: true)
+        let manager = try sandbox.installedManager(.live(settings: [.server], permissions: permissions))
+        let installedExtension = try #require(manager.installedExtension(withID: "test"))
+        #expect(manager.settings.isComplete(for: installedExtension))
+        #expect(manager.settings.values(for: installedExtension) == ["server": "https://speed.example.com/api"])
+        #expect(manager.destinations(ofExtension: "test") == ["speed.example.com"])
+
+        let model = try SettingsModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        model.openSettings(ofExtension: "test")
+        #expect(model.savedValue(of: "server") == nil)
+
+        try manager.settings.setValue(Self.address, of: .server, ofExtension: "test")
+        #expect(manager.settings.values(for: installedExtension) == ["server": Self.address])
+        #expect(model.savedValue(of: "server") == Self.address)
+
+        try manager.settings.setValue(nil, of: .server, ofExtension: "test")
+        #expect(manager.settings.values(for: installedExtension) == ["server": "https://speed.example.com/api"])
+    }
+
     @Test func updatesCannotReadASecretByChangingTheTypeOfItsSetting() throws {
         let manager = try sandbox.installedManager(.live(settings: [.webhook, .token]))
         try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")

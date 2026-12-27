@@ -88,11 +88,70 @@ struct ExtensionSenderTests {
     @Test(arguments: [
         #"beacon.request("api", { body: {} })"#,
         #"beacon.request("api", { method: "CONNECT" })"#,
+        #"beacon.request("api", { timeout: 0 })"#,
         #"beacon.request("api", { query: { a: {} } })"#
     ])
     func invalidRequestsAreRefused(script: String) {
         let sender = ExtensionSender { _ in .init(status: 200, text: "") }
         #expect(throws: ExtensionError.self) { try evaluate(script, sender: sender) }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func scriptsSendSeveralRequestsAtOnce() throws {
+        let running = Mutex(0)
+        let sender = ExtensionSender { request in
+            running.withLock { $0 += 1 }
+            // Every request waits for the others, so they finish only when they run at the same time.
+            while running.withLock({ $0 }) < 3 { try await Task.sleep(for: .milliseconds(1)) }
+            if request.path == "a" { try await Task.sleep(for: .milliseconds(50)) }
+            return .init(status: 200, text: request.path)
+        }
+        let items = try evaluate(
+            """
+            ((answers) => answers.map(({ text }) => text).join() + (answers[0].time >= 50))(
+              beacon.requestAll("api", [{ path: "a" }, { path: "b" }, { path: "c" }]))
+            """,
+            sender: sender
+        )
+        #expect(items.map(\.title) == ["a,b,ctrue"])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func scriptsContinueAfterARequestThatTakesTooLong() throws {
+        let sender = ExtensionSender { request in
+            if request.path == "slow" { try await Task.sleep(for: .seconds(600)) }
+            return .init(status: 200, text: request.path)
+        }
+        let items = try evaluate(
+            """
+            (() => {
+              try {
+                return beacon.requestAll("api", [{ path: "fast" }, { path: "slow", timeout: 0.1 }]).length;
+              } catch {
+                return beacon.request("api", { path: "next", timeout: 20 }).text;
+              }
+            })()
+            """,
+            sender: sender
+        )
+        #expect(items.map(\.title) == ["next"])
+    }
+
+    @Test func severalRequestsHaveTheLimitsOfOne() {
+        let requests = Mutex(0)
+        let sender = ExtensionSender { request in
+            requests.withLock { $0 += 1 }
+            return .init(status: 200, text: "")
+        }
+        for list in ["[]", "{}", "undefined", "Array(17).fill({})", #"[{}, { method: "CONNECT" }]"#] {
+            #expect(throws: ExtensionError.self) {
+                try evaluate(#"beacon.requestAll("api", \#(list)).length"#, sender: sender)
+            }
+        }
+        #expect(throws: ExtensionError.self) {
+            try evaluate(
+                #"beacon.requestAll("api", [{}])"#, permissions: ExtensionPermissions(send: true), sender: sender
+            )
+        }
+        #expect(requests.withLock { $0 } == 0)
     }
 
     @Test func pathsStayBelowTheAddressOfTheSetting() throws {
@@ -167,7 +226,7 @@ struct ExtensionSenderTests {
         }
         for seconds in [0, -1.0] {
             #expect(throws: ExtensionError.self) {
-                try sender.waitForResponse(to: ExtensionRequest(settingID: "webhook"), seconds: seconds)
+                try sender.waitForResponses(to: [ExtensionRequest(settingID: "webhook")], seconds: seconds)
             }
         }
         try await Task.sleep(for: .milliseconds(100))

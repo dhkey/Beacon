@@ -175,6 +175,62 @@ struct ExtensionCommandTests {
         #expect(model.results.map(\.title) == ["Run 2"])
     }
 
+    @Test func runningActionsShowTheirProgress() async throws {
+        let step = sandbox.root.appending(path: "step")
+        let end = sandbox.root.appending(path: "end")
+        let manager = try sandbox.installedManager(script: """
+            const item = (title) => ({ title, action: { type: "close" } });
+            beacon.registerCommand("open-recent", () => [
+              { title: "Alpha", action: { type: "run", action: "start" } },
+            ]);
+            beacon.registerAction("start", () => {
+              beacon.show([item("Half"), item("Other")]);
+              while (!beacon.fileExists("\(step.path)"));
+              beacon.show([item("Almost"), item("Other")]);
+              while (!beacon.fileExists("\(end.path)"));
+              return [item("Done"), item("Other")];
+            });
+            """)
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        try await waitUntilLoaded(model)
+
+        model.runSelected()
+        try await waitUntil { model.results.map(\.title) == ["Half", "Other"] }
+        #expect(model.commandSession?.isLoading == true)
+
+        model.goBack()
+        try Data().write(to: step)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.results.map(\.title) == ["Alpha"])
+
+        model.runSelected()
+        try Data().write(to: end)
+        try await waitUntilLoaded(model)
+        #expect(model.results.map(\.title) == ["Done", "Other"])
+    }
+
+    @Test func showingProgressKeepsTheSelection() async throws {
+        let end = sandbox.root.appending(path: "end")
+        let manager = try sandbox.installedManager(script: """
+            const item = (title) => ({ title, action: { type: "close" } });
+            beacon.registerCommand("open-recent", () => {
+              beacon.show([item("Half"), item("Other")]);
+              while (!beacon.fileExists("\(end.path)"));
+              return [item("Done"), item("Other")];
+            });
+            """)
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        try await waitUntil { model.results.map(\.title) == ["Half", "Other"] }
+        model.moveSelection(by: 1)
+
+        try Data().write(to: end)
+        try await waitUntilLoaded(model)
+        #expect(model.results.map(\.title) == ["Done", "Other"])
+        #expect(model.selectedResult?.title == "Other")
+    }
+
     @Test func failingExtensionCommandShowsItsError() async throws {
         let manager = try sandbox.installedManager(script: """
             beacon.registerCommand("open-recent", () => { throw new Error("no recent items"); });

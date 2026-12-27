@@ -18,13 +18,14 @@ extension ExtensionRuntime {
         query: String? = nil,
         access: ExtensionAccess,
         sender: ExtensionSender? = nil,
-        limits: Limits = Limits()
+        limits: Limits = Limits(),
+        show: @escaping @Sendable ([ExtensionItem]) -> Void = { _ in }
     ) throws -> [ExtensionItem] {
         try run(
             .command(id, query: query),
             source: source,
             access: access,
-            services: Services(sender: sender),
+            services: Services(sender: sender, show: show),
             limits: limits
         )
     }
@@ -73,6 +74,7 @@ extension ExtensionManifest {
 
 extension ExtensionManifest.Setting {
     static let webhook = Self(id: "webhook", title: "Webhook", type: .url)
+    static let server = Self(id: "server", title: "Server", type: .url, default: "https://speed.example.com/api")
     static let token = Self(id: "token", title: "Token", type: .secret, header: "X-Token")
 }
 

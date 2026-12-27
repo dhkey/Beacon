@@ -6,6 +6,7 @@ nonisolated enum ExtensionRuntime {
         var seconds = 5.0
         /// For all requests of one run together.
         var requestSeconds = 30.0
+        var parallelRequestCount = 16
         var fileSize = 16_000_000
         var resultSize = 4_000_000
         var itemCount = 1_000
@@ -20,6 +21,7 @@ nonisolated enum ExtensionRuntime {
         var sender: ExtensionSender?
         var storage: ExtensionStorage?
         var textSettings: [String: String] = [:]
+        var show: @Sendable ([ExtensionItem]) -> Void = { _ in }
     }
 
     /// Runs the script on a thread of its own, because it blocks the thread while it reads files or waits for an answer.
@@ -103,6 +105,10 @@ nonisolated enum ExtensionRuntime {
 
         let json = stringify(result)?.toString()
         try throwScriptException()
+        return try items(from: json, access: access, limits: limits)
+    }
+
+    private static func items(from json: String?, access: ExtensionAccess, limits: Limits) throws -> [ExtensionItem] {
         let items = try decodeItems(from: json, limits: limits)
         try validateActions(of: items, access: access)
         return items
@@ -167,39 +173,68 @@ nonisolated enum ExtensionRuntime {
         }
         beacon.setObject(querySQLite, forKeyedSubscript: "querySQLite" as NSString)
 
-        func send(isPermitted: Bool, _ makeRequest: () throws -> ExtensionRequest) -> Any {
-            throwingToScript {
-                guard isPermitted, let sender = services.sender else {
-                    throw ExtensionError.notPermitted("send data")
-                }
-                let response = try sender.waitForResponse(
-                    to: makeRequest(), seconds: requestDeadline.timeIntervalSinceNow
-                )
-                return ["status": response.status, "headers": response.headers, "text": response.text]
+        func send(isPermitted: Bool, _ makeRequests: () throws -> [ExtensionRequest]) throws -> [[String: Any]] {
+            guard isPermitted, let sender = services.sender else {
+                throw ExtensionError.notPermitted("send data")
+            }
+            let responses = try sender.waitForResponses(
+                to: makeRequests(), seconds: requestDeadline.timeIntervalSinceNow
+            )
+            return responses.map {
+                ["status": $0.status, "headers": $0.headers, "text": $0.text, "time": $0.milliseconds]
             }
         }
         let post: @convention(block) (String, JSValue) -> Any = { settingID, body in
-            send(isPermitted: access.permissions.usesAddresses) {
-                ExtensionRequest(settingID: settingID, body: try json(from: body))
+            throwingToScript {
+                try send(isPermitted: access.permissions.usesAddresses) {
+                    [ExtensionRequest(settingID: settingID, body: try json(from: body))]
+                }[0]
             }
         }
         beacon.setObject(post, forKeyedSubscript: "post" as NSString)
 
         let request: @convention(block) (String, JSValue) -> Any = { settingID, options in
-            send(isPermitted: access.permissions.request) {
-                guard options.isObject else { return ExtensionRequest(settingID: settingID, method: .get) }
-                let body = options.objectForKeyedSubscript("body").flatMap { $0.isUndefined ? nil : $0 }
-                return try ExtensionRequest(
-                    settingID: settingID, options: json(from: options), body: body.map(json)
-                )
+            throwingToScript {
+                try send(isPermitted: access.permissions.request) {
+                    [try extensionRequest(settingID: settingID, options: options)]
+                }[0]
             }
         }
         beacon.setObject(request, forKeyedSubscript: "request" as NSString)
+
+        let requestAll: @convention(block) (String, JSValue) -> Any = { settingID, list in
+            throwingToScript {
+                try send(isPermitted: access.permissions.request) {
+                    let count = list.isArray ? Int(list.objectForKeyedSubscript("length").toInt32()) : 0
+                    guard (1...limits.parallelRequestCount).contains(count) else {
+                        throw ExtensionError.request("Send 1 to \(limits.parallelRequestCount) requests at a time.")
+                    }
+                    return try (0..<count).map { index in
+                        try extensionRequest(settingID: settingID, options: list.objectAtIndexedSubscript(index))
+                    }
+                }
+            }
+        }
+        beacon.setObject(requestAll, forKeyedSubscript: "requestAll" as NSString)
+
+        let show: @convention(block) (JSValue) -> Any = { value in
+            throwingToScript {
+                services.show(try items(from: stringify(value)?.toString(), access: access, limits: limits))
+                return NSNull()
+            }
+        }
+        beacon.setObject(show, forKeyedSubscript: "show" as NSString)
 
         installStorage(services.storage, in: beacon)
         context.setObject(beacon, forKeyedSubscript: "beacon" as NSString)
         installConsole(in: context)
         return beacon
+    }
+
+    private static func extensionRequest(settingID: String, options: JSValue) throws -> ExtensionRequest {
+        guard options.isObject else { return ExtensionRequest(settingID: settingID, method: .get) }
+        let body = options.objectForKeyedSubscript("body").flatMap { $0.isUndefined ? nil : $0 }
+        return try ExtensionRequest(settingID: settingID, options: json(from: options), body: body.map(json))
     }
 
     private static func installStorage(_ storage: ExtensionStorage?, in beacon: JSValue) {

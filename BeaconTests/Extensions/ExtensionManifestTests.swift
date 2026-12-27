@@ -67,6 +67,29 @@ struct ExtensionManifestTests {
         }
     }
 
+    @Test func defaultAddressesNeedAPermissionForTheirServer() throws {
+        let permissions = ExtensionPermissions(servers: ["speed.example.com"], request: true)
+        try ExtensionManifest.live(settings: [.server], permissions: permissions).validate()
+        #expect(permissions.added(to: ExtensionPermissions(request: true)) == ["speed.example.com"])
+
+        for servers in [[], ["other.example.com"], ["speed.example.com", "other.example.com"]] {
+            let permissions = ExtensionPermissions(servers: servers, request: true)
+            #expect(throws: ExtensionError.self) {
+                try ExtensionManifest.live(settings: [.server], permissions: permissions).validate()
+            }
+        }
+        for setting: ExtensionManifest.Setting in [
+            .init(id: "server", title: "Server", type: .url, default: "http://speed.example.com"),
+            .init(id: "server", title: "Server", type: .url, default: "https://speed.example.com:8443"),
+            .init(id: "server", title: "Server", type: .url, secret: true, default: "https://speed.example.com"),
+            .init(id: "server", title: "Server", type: .text, default: "https://speed.example.com")
+        ] {
+            #expect(throws: ExtensionError.self) {
+                try ExtensionManifest.live(settings: [.webhook, setting], permissions: permissions).validate()
+            }
+        }
+    }
+
     @Test func textSettingsNeedNoAddress() throws {
         let name = ExtensionManifest.Setting(id: "name", title: "Name", type: .text)
         try ExtensionManifest.live(settings: [name], permissions: ExtensionPermissions()).validate()

@@ -7,6 +7,7 @@ nonisolated struct ExtensionSender: Sendable {
         /// The names are lowercase.
         var headers: [String: String] = [:]
         let text: String
+        var milliseconds = 0.0
     }
 
     private static let maximumResponseSize = 1_000_000
@@ -79,25 +80,39 @@ nonisolated struct ExtensionSender: Sendable {
         return data
     }
 
-    /// Waits for the response, because scripts are synchronous. Never call it from the main actor or a task: the
-    /// request needs a free thread to finish.
-    func waitForResponse(to request: ExtensionRequest, seconds: Double) throws -> Response {
+    /// Sends the requests at the same time and waits for all responses, because scripts are synchronous. Never call it
+    /// from the main actor or a task: the requests need a free thread to finish.
+    func waitForResponses(to requests: [ExtensionRequest], seconds: Double) throws -> [Response] {
         guard seconds > 0 else {
             throw ExtensionError.request("The request was not sent, because the ones before it took too long.")
         }
         let outcome = Outcome()
         let task = Task.detached(priority: .userInitiated) {
             do {
-                outcome.finish(with: .success(try await send(request)))
+                outcome.finish(with: .success(try await responses(to: requests)))
             } catch {
                 outcome.finish(with: .failure(error))
             }
         }
-        guard let result = outcome.wait(seconds: seconds) else {
+        guard let result = outcome.wait(seconds: requests.compactMap(\.timeout).reduce(seconds, min)) else {
             task.cancel()
             throw ExtensionError.request("The answer took too long. The request may still have arrived.")
         }
         return try result.get()
+    }
+
+    private func responses(to requests: [ExtensionRequest]) async throws -> [Response] {
+        try await withThrowingTaskGroup(of: (Int, Response).self) { group in
+            for (index, request) in requests.enumerated() {
+                group.addTask {
+                    let start = ContinuousClock.now
+                    var response = try await send(request)
+                    response.milliseconds = start.duration(to: .now) / .milliseconds(1)
+                    return (index, response)
+                }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }.sorted { $0.0 < $1.0 }.map(\.1)
+        }
     }
 
     /// Follows redirects only within the same server, so neither the data nor the secrets reach another one.
@@ -128,14 +143,14 @@ nonisolated struct ExtensionSender: Sendable {
 
     private final class Outcome: @unchecked Sendable {
         private let semaphore = DispatchSemaphore(value: 0)
-        private var result: Result<Response, Error>?
+        private var result: Result<[Response], Error>?
 
-        func finish(with result: Result<Response, Error>) {
+        func finish(with result: Result<[Response], Error>) {
             self.result = result
             semaphore.signal()
         }
 
-        func wait(seconds: Double) -> Result<Response, Error>? {
+        func wait(seconds: Double) -> Result<[Response], Error>? {
             semaphore.wait(timeout: .now() + seconds) == .success ? result : nil
         }
     }

@@ -233,7 +233,7 @@ extension SettingsModel {
     }
 
     func savedValue(of settingID: String) -> String? {
-        openExtension.flatMap { extensions.settings.values(for: $0)[settingID] }
+        openExtension.flatMap { extensions.settings.savedValues(for: $0)[settingID] }
     }
 
     func typedValue(of settingID: String) -> String {
