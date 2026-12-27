@@ -210,25 +210,33 @@ struct ExtensionCommandTests {
         #expect(model.results.map(\.title) == ["Done", "Other"])
     }
 
-    @Test func showingProgressKeepsTheSelection() async throws {
-        let end = sandbox.root.appending(path: "end")
-        let manager = try sandbox.installedManager(script: """
-            const item = (title) => ({ title, action: { type: "close" } });
-            beacon.registerCommand("open-recent", () => {
-              beacon.show([item("Half"), item("Other")]);
-              while (!beacon.fileExists("\(end.path)"));
-              return [item("Done"), item("Other")];
-            });
-            """)
+    @Test func showingItemsKeepsTheSelection() async throws {
+        let manager = try sandbox.installedManager()
         let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
         model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
-        try await waitUntil { model.results.map(\.title) == ["Half", "Other"] }
+        try await waitUntilLoaded(model)
         model.moveSelection(by: 1)
 
-        try Data().write(to: end)
-        try await waitUntilLoaded(model)
-        #expect(model.results.map(\.title) == ["Done", "Other"])
-        #expect(model.selectedResult?.title == "Other")
+        let session = try #require(model.commandSession)
+        model.show(["Alpha 2", "Beta 2"].map { ExtensionItem(title: $0, action: .close) }, in: session)
+        #expect(model.results.map(\.title) == ["Alpha 2", "Beta 2"])
+        #expect(model.selectedResult?.title == "Beta 2")
+    }
+
+    @Test func launcherIsReleasedWhileACommandRuns() async throws {
+        let manager = try sandbox.installedManager(script: """
+            beacon.registerCommand("open-recent", () => {
+              beacon.show([{ title: "Alpha", action: { type: "close" } }]);
+              return [{ title: "Beta", action: { type: "close" } }];
+            });
+            """)
+        weak var releasedModel: LauncherModel?
+        do {
+            let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+            releasedModel = model
+            model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        }
+        try await waitUntil { releasedModel == nil }
     }
 
     @Test func failingExtensionCommandShowsItsError() async throws {

@@ -32,23 +32,33 @@ nonisolated enum ExtensionRuntime {
     ) async -> Result<[ExtensionItem], Error> {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: Result {
-                    let source: String
-                    do {
-                        source = try String(contentsOf: installedExtension.scriptURL, encoding: .utf8)
-                    } catch {
-                        throw ExtensionError.script("Could not read \(installedExtension.manifest.main).")
-                    }
-                    return try run(
-                        call,
-                        source: source,
-                        sourceURL: installedExtension.scriptURL,
-                        access: ExtensionAccess(permissions: installedExtension.permissions),
-                        services: services
-                    )
-                })
+                // Without the pool, the script and its data could stay in memory until the thread ends.
+                let result = autoreleasepool {
+                    Result { try run(call, in: installedExtension, services: services) }
+                }
+                continuation.resume(returning: result)
             }
         }
+    }
+
+    private static func run(
+        _ call: Call,
+        in installedExtension: InstalledExtension,
+        services: Services
+    ) throws -> [ExtensionItem] {
+        let source: String
+        do {
+            source = try String(contentsOf: installedExtension.scriptURL, encoding: .utf8)
+        } catch {
+            throw ExtensionError.script("Could not read \(installedExtension.manifest.main).")
+        }
+        return try run(
+            call,
+            source: source,
+            sourceURL: installedExtension.scriptURL,
+            access: ExtensionAccess(permissions: installedExtension.permissions),
+            services: services
+        )
     }
 
     static func run(
@@ -173,44 +183,40 @@ nonisolated enum ExtensionRuntime {
         }
         beacon.setObject(querySQLite, forKeyedSubscript: "querySQLite" as NSString)
 
-        func send(isPermitted: Bool, _ makeRequests: () throws -> [ExtensionRequest]) throws -> [[String: Any]] {
+        func send(
+            isPermitted: Bool, _ makeRequests: () throws -> [ExtensionRequest]
+        ) throws -> [Result<ExtensionSender.Response, Error>] {
             guard isPermitted, let sender = services.sender else {
                 throw ExtensionError.notPermitted("send data")
             }
-            let responses = try sender.waitForResponses(
-                to: makeRequests(), seconds: requestDeadline.timeIntervalSinceNow
-            )
-            return responses.map {
-                ["status": $0.status, "headers": $0.headers, "text": $0.text, "time": $0.milliseconds]
-            }
+            return try sender.waitForResponses(to: makeRequests(), seconds: requestDeadline.timeIntervalSinceNow)
         }
         let post: @convention(block) (String, JSValue) -> Any = { settingID, body in
             throwingToScript {
-                try send(isPermitted: access.permissions.usesAddresses) {
+                try scriptValue(of: send(isPermitted: access.permissions.usesAddresses) {
                     [ExtensionRequest(settingID: settingID, body: try json(from: body))]
-                }[0]
+                }[0].get())
             }
         }
         beacon.setObject(post, forKeyedSubscript: "post" as NSString)
 
         let request: @convention(block) (String, JSValue) -> Any = { settingID, options in
             throwingToScript {
-                try send(isPermitted: access.permissions.request) {
+                try scriptValue(of: send(isPermitted: access.permissions.request) {
                     [try extensionRequest(settingID: settingID, options: options)]
-                }[0]
+                }[0].get())
             }
         }
         beacon.setObject(request, forKeyedSubscript: "request" as NSString)
 
-        let requestAll: @convention(block) (String, JSValue) -> Any = { settingID, list in
+        let requestAll: @convention(block) (JSValue) -> Any = { list in
             throwingToScript {
                 try send(isPermitted: access.permissions.request) {
-                    let count = list.isArray ? Int(list.objectForKeyedSubscript("length").toInt32()) : 0
-                    guard (1...limits.parallelRequestCount).contains(count) else {
-                        throw ExtensionError.request("Send 1 to \(limits.parallelRequestCount) requests at a time.")
-                    }
-                    return try (0..<count).map { index in
-                        try extensionRequest(settingID: settingID, options: list.objectAtIndexedSubscript(index))
+                    try extensionRequests(from: list, maximumCount: limits.parallelRequestCount)
+                }.map { result in
+                    switch result {
+                    case .success(let response): scriptValue(of: response)
+                    case .failure(let error): ["error": error.localizedDescription]
                     }
                 }
             }
@@ -235,6 +241,26 @@ nonisolated enum ExtensionRuntime {
         guard options.isObject else { return ExtensionRequest(settingID: settingID, method: .get) }
         let body = options.objectForKeyedSubscript("body").flatMap { $0.isUndefined ? nil : $0 }
         return try ExtensionRequest(settingID: settingID, options: json(from: options), body: body.map(json))
+    }
+
+    private static func extensionRequests(from list: JSValue, maximumCount: Int) throws -> [ExtensionRequest] {
+        let count = list.isArray ? Int(list.objectForKeyedSubscript("length").toInt32()) : 0
+        guard (1...maximumCount).contains(count) else {
+            throw ExtensionError.request("Send 1 to \(maximumCount) requests at a time.")
+        }
+        return try (0..<count).map { index in
+            guard let options = list.objectAtIndexedSubscript(index), options.isObject,
+                  let settingID = options.objectForKeyedSubscript("setting"), settingID.isString else {
+                throw ExtensionError.request("Every request must name the setting with its address.")
+            }
+            return try extensionRequest(settingID: settingID.toString(), options: options)
+        }
+    }
+
+    private static func scriptValue(of response: ExtensionSender.Response) -> [String: Any] {
+        [
+            "status": response.status, "headers": response.headers, "text": response.text, "time": response.milliseconds
+        ]
     }
 
     private static func installStorage(_ storage: ExtensionStorage?, in beacon: JSValue) {

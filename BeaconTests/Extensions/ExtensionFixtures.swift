@@ -74,7 +74,7 @@ extension ExtensionManifest {
 
 extension ExtensionManifest.Setting {
     static let webhook = Self(id: "webhook", title: "Webhook", type: .url)
-    static let server = Self(id: "server", title: "Server", type: .url, default: "https://speed.example.com/api")
+    static let server = Self(id: "server", title: "Server", type: .url, default: "https://api.example.com/v1")
     static let token = Self(id: "token", title: "Token", type: .secret, header: "X-Token")
 }
 

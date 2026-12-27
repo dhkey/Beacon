@@ -34,8 +34,9 @@ struct ExtensionRuntimeTests {
             """, access: access)) == [])
     }
 
+    @MainActor
     @Test(arguments: ["open-recent", "missing", "broken"])
-    func runtimeReleasesTheScriptAfterARun(commandID: String) {
+    func runtimeReleasesTheScriptAfterARun(commandID: String) async throws {
         let script = ExtensionScript.recentItems + """
             beacon.registerCommand("broken", () => { throw new Error("boom"); });
             """
@@ -49,7 +50,8 @@ struct ExtensionRuntimeTests {
             _ = try? ExtensionRuntime.runCommand(commandID, source: script, access: access, sender: sender)
         }
 
-        #expect(releasedWithScript == nil)
+        // JavaScriptCore can release the script on a thread of its own.
+        try await waitUntil { releasedWithScript == nil }
     }
 
     @Test func scriptsShowItemsBeforeTheyFinish() throws {

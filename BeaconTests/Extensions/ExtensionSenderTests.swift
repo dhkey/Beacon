@@ -7,32 +7,32 @@ import Testing
 struct ExtensionSenderTests {
     private static let address = "https://hook.example.com/secret"
 
-    @Test func scriptsPostJSONAndReadTheResponse() throws {
+    @Test func scriptsPostJSONAndReadTheResponse() async throws {
         let sender = ExtensionSender { request in
             let text = request.settingID + String(decoding: request.body ?? Data(), as: UTF8.self)
             return .init(status: 201, headers: ["x-kind": "echo"], text: text)
         }
-        let items = try run(query: "Hi", permissions: ExtensionPermissions(send: true), sender: sender)
+        let items = try await run(query: "Hi", permissions: ExtensionPermissions(send: true), sender: sender)
         #expect(items.map(\.title) == [#"201 echo webhook{"query":"Hi"}"#])
     }
 
-    @Test func requestsNeedThePermission() {
+    @Test func requestsNeedThePermission() async {
         let sender = ExtensionSender { _ in .init(status: 200, text: "") }
-        #expect(throws: ExtensionError.self) {
-            try run(query: "Hi", permissions: ExtensionPermissions(), sender: sender)
+        await #expect(throws: ExtensionError.self) {
+            try await run(query: "Hi", permissions: ExtensionPermissions(), sender: sender)
         }
-        #expect(throws: ExtensionError.self) {
-            try run(query: "Hi", permissions: ExtensionPermissions(send: true), sender: nil)
+        await #expect(throws: ExtensionError.self) {
+            try await run(query: "Hi", permissions: ExtensionPermissions(send: true), sender: nil)
         }
     }
 
-    @Test(.timeLimit(.minutes(1))) func slowRequestsAreStopped() {
+    @Test(.timeLimit(.minutes(1))) func slowRequestsAreStopped() async {
         let sender = ExtensionSender { _ in
             try await Task.sleep(for: .seconds(600))
             return .init(status: 200, text: "")
         }
-        #expect(throws: ExtensionError.self) {
-            try run(
+        await #expect(throws: ExtensionError.self) {
+            try await run(
                 query: "Hi",
                 permissions: ExtensionPermissions(send: true),
                 sender: sender,
@@ -60,7 +60,7 @@ struct ExtensionSenderTests {
         }
     }
 
-    @Test func scriptsChooseTheMethodPathAndQuery() throws {
+    @Test func scriptsChooseTheMethodPathAndQuery() async throws {
         let sender = ExtensionSender { request in
             #expect(request == ExtensionRequest(
                 settingID: "api", method: .put, path: "items/7", query: ["limit": "5", "all": "true", "q": "a b"],
@@ -68,7 +68,7 @@ struct ExtensionSenderTests {
             ))
             return .init(status: 200, text: "ok")
         }
-        let items = try evaluate(
+        let items = try await evaluate(
             """
             beacon.request("api", {
               method: "PUT", path: "items/7", query: { limit: 5, all: true, q: "a b" }, body: { done: true },
@@ -82,7 +82,7 @@ struct ExtensionSenderTests {
             #expect(request == ExtensionRequest(settingID: "api", method: .get))
             return .init(status: 200, text: "plain")
         }
-        #expect(try evaluate(#"beacon.request("api").text"#, sender: plainSender).map(\.title) == ["plain"])
+        #expect(try await evaluate(#"beacon.request("api").text"#, sender: plainSender).map(\.title) == ["plain"])
     }
 
     @Test(arguments: [
@@ -91,64 +91,92 @@ struct ExtensionSenderTests {
         #"beacon.request("api", { timeout: 0 })"#,
         #"beacon.request("api", { query: { a: {} } })"#
     ])
-    func invalidRequestsAreRefused(script: String) {
+    func invalidRequestsAreRefused(script: String) async {
         let sender = ExtensionSender { _ in .init(status: 200, text: "") }
-        #expect(throws: ExtensionError.self) { try evaluate(script, sender: sender) }
+        await #expect(throws: ExtensionError.self) { try await evaluate(script, sender: sender) }
     }
 
-    @Test(.timeLimit(.minutes(1))) func scriptsSendSeveralRequestsAtOnce() throws {
+    @Test(.timeLimit(.minutes(1))) func scriptsSendSeveralRequestsAtOnce() async throws {
         let running = Mutex(0)
         let sender = ExtensionSender { request in
             running.withLock { $0 += 1 }
             // Every request waits for the others, so they finish only when they run at the same time.
             while running.withLock({ $0 }) < 3 { try await Task.sleep(for: .milliseconds(1)) }
             if request.path == "a" { try await Task.sleep(for: .milliseconds(50)) }
-            return .init(status: 200, text: request.path)
+            return .init(status: 200, text: request.settingID + request.path)
         }
-        let items = try evaluate(
+        let items = try await evaluate(
             """
             ((answers) => answers.map(({ text }) => text).join() + (answers[0].time >= 50))(
-              beacon.requestAll("api", [{ path: "a" }, { path: "b" }, { path: "c" }]))
+              beacon.requestAll([
+                { setting: "api", path: "a" }, { setting: "api", path: "b" }, { setting: "other", path: "c" },
+              ]))
             """,
             sender: sender
         )
-        #expect(items.map(\.title) == ["a,b,ctrue"])
+        #expect(items.map(\.title) == ["apia,apib,otherctrue"])
     }
 
-    @Test(.timeLimit(.minutes(1))) func scriptsContinueAfterARequestThatTakesTooLong() throws {
+    @Test(.timeLimit(.minutes(1))) func failedRequestsDoNotAffectTheOthers() async throws {
         let sender = ExtensionSender { request in
+            if request.path == "slow" { try await Task.sleep(for: .seconds(600)) }
+            if request.path == "broken" { throw ExtensionError.request("Broken.") }
+            return .init(status: 200, text: request.path)
+        }
+        let items = try await evaluate(
+            """
+            beacon.requestAll([
+              { setting: "api", path: "slow", timeout: 0.1 }, { setting: "api", path: "broken" },
+              { setting: "api", path: "fast" },
+            ]).map(({ text, error }) => text ?? error).join(" ")
+            """,
+            sender: sender
+        )
+        #expect(items.map(\.title) == ["The answer took too long. The request may still have arrived. Broken. fast"])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func nothingRunsAfterARequestThatTookTooLong() async throws {
+        let running = Mutex(0)
+        let sender = ExtensionSender { request in
+            running.withLock { $0 += 1 }
+            defer { running.withLock { $0 -= 1 } }
             if request.path == "slow" { try await Task.sleep(for: .seconds(600)) }
             return .init(status: 200, text: request.path)
         }
-        let items = try evaluate(
+        let items = try await evaluate(
             """
             (() => {
               try {
-                return beacon.requestAll("api", [{ path: "fast" }, { path: "slow", timeout: 0.1 }]).length;
+                return beacon.request("api", { path: "slow", timeout: 0.1 }).text;
               } catch {
-                return beacon.request("api", { path: "next", timeout: 20 }).text;
+                return beacon.request("api", { path: "next" }).text;
               }
             })()
             """,
             sender: sender
         )
         #expect(items.map(\.title) == ["next"])
+        #expect(running.withLock { $0 } == 0)
     }
 
-    @Test func severalRequestsHaveTheLimitsOfOne() {
+    @Test func severalRequestsHaveTheLimitsOfOne() async {
         let requests = Mutex(0)
         let sender = ExtensionSender { request in
             requests.withLock { $0 += 1 }
             return .init(status: 200, text: "")
         }
-        for list in ["[]", "{}", "undefined", "Array(17).fill({})", #"[{}, { method: "CONNECT" }]"#] {
-            #expect(throws: ExtensionError.self) {
-                try evaluate(#"beacon.requestAll("api", \#(list)).length"#, sender: sender)
+        for list in [
+            "[]", "{}", "undefined", #"Array(17).fill({ setting: "api" })"#, "[{}]", #"["api"]"#,
+            #"[{ setting: "api" }, { setting: "api", method: "CONNECT" }]"#
+        ] {
+            await #expect(throws: ExtensionError.self) {
+                try await evaluate("beacon.requestAll(\(list)).length", sender: sender)
             }
         }
-        #expect(throws: ExtensionError.self) {
-            try evaluate(
-                #"beacon.requestAll("api", [{}])"#, permissions: ExtensionPermissions(send: true), sender: sender
+        await #expect(throws: ExtensionError.self) {
+            try await evaluate(
+                #"beacon.requestAll([{ setting: "api" }]).length"#,
+                permissions: ExtensionPermissions(send: true), sender: sender
             )
         }
         #expect(requests.withLock { $0 } == 0)
@@ -240,14 +268,14 @@ struct ExtensionSenderTests {
         #expect(configuration.urlCredentialStorage == nil)
     }
 
-    @Test func fullRequestsNeedTheirOwnPermission() throws {
+    @Test func fullRequestsNeedTheirOwnPermission() async throws {
         let sender = ExtensionSender { _ in .init(status: 200, text: "ok") }
         let request = #"beacon.request("api").text"#
         let post = #"beacon.post("api", {}).text"#
         let sending = ExtensionPermissions(send: true)
-        #expect(throws: ExtensionError.self) { try evaluate(request, permissions: sending, sender: sender) }
-        #expect(try evaluate(post, permissions: sending, sender: sender).map(\.title) == ["ok"])
-        #expect(try evaluate(post, sender: sender).map(\.title) == ["ok"])
+        await #expect(throws: ExtensionError.self) { try await evaluate(request, permissions: sending, sender: sender) }
+        #expect(try await evaluate(post, permissions: sending, sender: sender).map(\.title) == ["ok"])
+        #expect(try await evaluate(post, sender: sender).map(\.title) == ["ok"])
     }
 
     // MARK: - Helpers
@@ -260,18 +288,20 @@ struct ExtensionSenderTests {
         _ expression: String,
         permissions: ExtensionPermissions = ExtensionPermissions(request: true),
         sender: ExtensionSender
-    ) throws -> [ExtensionItem] {
-        try ExtensionRuntime.runCommand(
-            "run",
-            source: """
-                beacon.registerCommand("run", () => {
-                  const title = \(expression);
-                  return [{ title, action: { type: "close" } }];
-                });
-                """,
-            access: ExtensionAccess(permissions: permissions),
-            sender: sender
-        )
+    ) async throws -> [ExtensionItem] {
+        try await onThreadOfItsOwn {
+            try ExtensionRuntime.runCommand(
+                "run",
+                source: """
+                    beacon.registerCommand("run", () => {
+                      const title = \(expression);
+                      return [{ title, action: { type: "close" } }];
+                    });
+                    """,
+                access: ExtensionAccess(permissions: permissions),
+                sender: sender
+            )
+        }
     }
 
     private func run(
@@ -279,21 +309,32 @@ struct ExtensionSenderTests {
         permissions: ExtensionPermissions,
         sender: ExtensionSender?,
         limits: ExtensionRuntime.Limits = ExtensionRuntime.Limits()
-    ) throws -> [ExtensionItem] {
-        try ExtensionRuntime.runCommand(
-            "run",
-            source: """
-                beacon.registerCommand("run", (query) => {
-                  const { status, headers, text } = beacon.post("webhook", { query });
-                  const title = `${status} ${headers["x-kind"]} ${text}`;
-                  return [{ title, action: { type: "copy", text } }];
-                });
-                """,
-            query: query,
-            access: ExtensionAccess(permissions: permissions),
-            sender: sender,
-            limits: limits
-        )
+    ) async throws -> [ExtensionItem] {
+        try await onThreadOfItsOwn {
+            try ExtensionRuntime.runCommand(
+                "run",
+                source: """
+                    beacon.registerCommand("run", (query) => {
+                      const { status, headers, text } = beacon.post("webhook", { query });
+                      const title = `${status} ${headers["x-kind"]} ${text}`;
+                      return [{ title, action: { type: "copy", text } }];
+                    });
+                    """,
+                query: query,
+                access: ExtensionAccess(permissions: permissions),
+                sender: sender,
+                limits: limits
+            )
+        }
+    }
+
+    /// Beacon runs scripts like this too. A script waits for its requests, which need a free thread for tasks.
+    private func onThreadOfItsOwn<Value: Sendable>(
+        _ body: @escaping @Sendable () throws -> Value
+    ) async throws -> Value {
+        try await withCheckedThrowingContinuation { continuation in
+            DispatchQueue.global().async { continuation.resume(with: Result(catching: body)) }
+        }
     }
 }
 
