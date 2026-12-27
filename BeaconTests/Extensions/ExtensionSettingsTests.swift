@@ -46,6 +46,21 @@ struct ExtensionSettingsTests {
         #expect(try savedFiles().keys.sorted() == ["Key"])
     }
 
+    @Test func destinationsNameTheServersButNotSecretAddresses() throws {
+        let server = ExtensionManifest.Setting(id: "server", title: "Server", type: .url)
+        let secretAddress = ExtensionManifest.Setting(id: "secret", title: "Secret", type: .url, secret: true)
+        let manager = try sandbox.installedManager(.live(settings: [server, .webhook, secretAddress, .token]))
+        #expect(manager.destinations(ofExtension: "test") == ["the address you enter"])
+        #expect(manager.destinations(ofExtension: "other").isEmpty)
+
+        try manager.settings.setValue("https://example.com:8443/api", of: server, ofExtension: "test")
+        try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
+        try manager.settings.setValue(Self.address, of: secretAddress, ofExtension: "test")
+        #expect(manager.destinations(ofExtension: "test") == [
+            "example.com:8443", "hook.example.com", "the secret address you entered"
+        ])
+    }
+
     @Test func updatesCannotReadASecretByChangingTheTypeOfItsSetting() throws {
         let manager = try sandbox.installedManager(.live(settings: [.webhook, .token]))
         try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
