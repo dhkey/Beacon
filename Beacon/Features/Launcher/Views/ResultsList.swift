@@ -6,6 +6,7 @@ struct ResultsList: View {
     let scheme: ColorScheme
     /// Rows appearing under a pointer that has not moved must not take the selection from the keyboard.
     @State private var lastPointerLocation: NSPoint?
+    @State private var pointerSelectedIndex: Int?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -21,7 +22,9 @@ struct ResultsList: View {
                 .padding(.vertical, 6)
             }
             .onChange(of: model.selectedIndex) { _, index in
-                guard model.results.indices.contains(index) else { return }
+                let isPointerSelection = index == pointerSelectedIndex
+                pointerSelectedIndex = nil
+                guard !isPointerSelection, model.results.indices.contains(index) else { return }
                 withAnimation(.easeOut(duration: 0.12)) {
                     proxy.scrollTo(model.results[index].id, anchor: .center)
                 }
@@ -49,7 +52,7 @@ struct ResultsList: View {
                 scheme: scheme,
                 onPointerMove: { selectFromPointer(index) },
                 onRun: {
-                    model.selectResult(at: index)
+                    selectWithPointer(index)
                     model.runSelected()
                 }
             )
@@ -77,10 +80,10 @@ struct ResultsList: View {
             isShowingPermissions: isShowingPermissions,
             scheme: scheme,
             onPointerMove: { selectFromPointer(index) },
-            onSelect: { model.selectResult(at: index) },
+            onSelect: { selectWithPointer(index) },
             onTogglePermissions: { model.togglePermissions(of: listing) },
             onInstall: {
-                model.selectResult(at: index)
+                selectWithPointer(index)
                 model.installOrUpdate(listing)
             },
             onUninstall: { model.extensions.uninstall(listing.id) }
@@ -102,6 +105,11 @@ struct ResultsList: View {
         lastPointerLocation = pointerLocation
         // The rows still notice a pointer that moves over the options or the image in front of them.
         guard model.optionsMenu == nil, model.imagePreview == nil else { return }
+        selectWithPointer(index)
+    }
+
+    private func selectWithPointer(_ index: Int) {
+        pointerSelectedIndex = index
         model.selectResult(at: index)
     }
 
