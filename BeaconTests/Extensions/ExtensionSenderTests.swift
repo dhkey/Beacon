@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Beacon
 
@@ -127,21 +128,80 @@ struct ExtensionSenderTests {
         #expect(try await sender.send(request).status == 200)
     }
 
-    @Test func secretsStayWithTheirServerAfterARedirect() {
-        let redirection = ExtensionSender.Redirection(secretHeaders: ["X-Token"])
-        func secret(afterRedirectTo target: String) -> String? {
-            var request = URLRequest(url: URL(string: target)!)
-            request.setValue("s3cret", forHTTPHeaderField: "X-Token")
-            return redirection.request(request, redirectedFrom: URL(string: Self.address))
-                .value(forHTTPHeaderField: "X-Token")
+    @Test func redirectsStayOnTheSameServer() {
+        func isFollowed(to target: String) -> Bool {
+            ExtensionSender.Redirection.isSameServer(URL(string: target), URL(string: Self.address))
         }
-        #expect(secret(afterRedirectTo: "https://hook.example.com/next") == "s3cret")
-        #expect(secret(afterRedirectTo: "https://elsewhere.example.org/") == nil)
+        #expect(isFollowed(to: "https://hook.example.com/next"))
+        #expect(isFollowed(to: "HTTPS://HOOK.example.com:443/next"))
+        for target in [
+            "https://elsewhere.example.org/", "http://hook.example.com/next", "https://hook.example.com:8443/next"
+        ] {
+            #expect(!isFollowed(to: target))
+        }
+    }
+
+    @Test func scriptsDoNotSeeWhereARedirectLeads() async throws {
+        let sender = Self.sender { _ in (302, ["Location": "https://hook.example.com/other", "X-Kind": "Echo"], "") }
+        let response = try await sender.send(ExtensionRequest(settingID: "webhook", method: .get))
+        #expect(response == .init(status: 302, headers: ["x-kind": "Echo"], text: ""))
+    }
+
+    @Test func answersThatAreTooLargeAreRefused() async throws {
+        let request = ExtensionRequest(settingID: "webhook", method: .get)
+        let largest = Self.sender { _ in (200, [:], String(repeating: "a", count: 1_000_000)) }
+        #expect(try await largest.send(request).text.count == 1_000_000)
+        for headers in [[:], ["Content-Length": "1000001"]] {
+            let sender = Self.sender { _ in (200, headers, String(repeating: "a", count: 1_000_001)) }
+            await #expect(throws: ExtensionError.request("The server sent an answer that Beacon cannot read.")) {
+                try await sender.send(request)
+            }
+        }
+    }
+
+    @Test func nothingIsSentWhenNoTimeIsLeft() async throws {
+        let requests = Mutex(0)
+        let sender = ExtensionSender { _ in
+            requests.withLock { $0 += 1 }
+            return .init(status: 200, text: "")
+        }
+        for seconds in [0, -1.0] {
+            #expect(throws: ExtensionError.self) {
+                try sender.waitForResponse(to: ExtensionRequest(settingID: "webhook"), seconds: seconds)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(requests.withLock { $0 } == 0)
+    }
+
+    @Test func requestsLeaveNothingOnTheMac() {
+        let configuration = ExtensionSender.privateSession.configuration
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.httpCookieStorage == nil)
+        #expect(configuration.urlCredentialStorage == nil)
+    }
+
+    @Test func fullRequestsNeedTheirOwnPermission() throws {
+        let sender = ExtensionSender { _ in .init(status: 200, text: "ok") }
+        let request = #"beacon.request("api").text"#
+        let post = #"beacon.post("api", {}).text"#
+        let sending = ExtensionPermissions(send: true)
+        #expect(throws: ExtensionError.self) { try evaluate(request, permissions: sending, sender: sender) }
+        #expect(try evaluate(post, permissions: sending, sender: sender).map(\.title) == ["ok"])
+        #expect(try evaluate(post, sender: sender).map(\.title) == ["ok"])
     }
 
     // MARK: - Helpers
 
-    private func evaluate(_ expression: String, sender: ExtensionSender) throws -> [ExtensionItem] {
+    private static func sender(respond: @escaping (URLRequest) -> StubProtocol.Response) -> ExtensionSender {
+        .sending(with: [.webhook], values: ["webhook": address], session: StubProtocol.session(respond: respond))
+    }
+
+    private func evaluate(
+        _ expression: String,
+        permissions: ExtensionPermissions = ExtensionPermissions(request: true),
+        sender: ExtensionSender
+    ) throws -> [ExtensionItem] {
         try ExtensionRuntime.runCommand(
             "run",
             source: """
@@ -150,7 +210,7 @@ struct ExtensionSenderTests {
                   return [{ title, action: { type: "close" } }];
                 });
                 """,
-            access: ExtensionAccess(permissions: ExtensionPermissions(send: true)),
+            access: ExtensionAccess(permissions: permissions),
             sender: sender
         )
     }

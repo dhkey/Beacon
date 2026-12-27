@@ -27,6 +27,19 @@ struct ExtensionManifestTests {
         #expect(sending.added(to: sending).isEmpty)
     }
 
+    @Test func extensionsThatSendDataAskAgainForFullRequests() throws {
+        let json = Data(#"{"request":true}"#.utf8)
+        let requesting = try JSONDecoder().decode(ExtensionPermissions.self, from: json)
+        #expect(requesting == ExtensionPermissions(request: true))
+        #expect(requesting.added(to: ExtensionPermissions(send: true)) == [ExtensionPermissions.requestName])
+        #expect(requesting.added(to: requesting).isEmpty)
+
+        try ExtensionManifest.live(settings: [.webhook], permissions: requesting).validate()
+        #expect(throws: ExtensionError.self) {
+            try ExtensionManifest.live(settings: [], permissions: requesting).validate()
+        }
+    }
+
     @Test func settingsAndThePermissionToSendNeedEachOther() throws {
         try ExtensionManifest.live(settings: [.webhook]).validate()
         try ExtensionManifest.live(settings: []).validate()

@@ -27,6 +27,9 @@ struct ExtensionPermissionsView: View {
             section("sends", permissions.send ? [ExtensionPermissions.sendName] : []) {
                 ($0, "to the addresses you enter in its settings")
             }
+            section("requests", permissions.request ? [ExtensionPermissions.requestName] : []) {
+                ($0, "read, changed, or deleted at and below the addresses you enter")
+            }
             if listing.needsApproval {
                 confirmation
             }

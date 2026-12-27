@@ -97,10 +97,10 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
             throw ExtensionError.invalidManifest("The settings are not valid.")
         }
         let hasAddress = settings.contains { $0.type == .url }
-        let maySend = permissions?.send ?? false
+        let usesAddresses = permissions?.usesAddresses ?? false
         let hasSecret = settings.contains { $0.type == .secret }
-        guard maySend == hasAddress, hasAddress || !hasSecret else {
-            throw ExtensionError.invalidManifest("Secrets need an address, and an address and the permission to send data need each other.")
+        guard usesAddresses == hasAddress, hasAddress || !hasSecret else {
+            throw ExtensionError.invalidManifest("Secrets need an address, and an address and the permission to send data or requests need each other.")
         }
     }
 

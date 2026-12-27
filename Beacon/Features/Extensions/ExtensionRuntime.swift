@@ -167,24 +167,26 @@ nonisolated enum ExtensionRuntime {
         }
         beacon.setObject(querySQLite, forKeyedSubscript: "querySQLite" as NSString)
 
-        func send(_ makeRequest: () throws -> ExtensionRequest) -> Any {
+        func send(isPermitted: Bool, _ makeRequest: () throws -> ExtensionRequest) -> Any {
             throwingToScript {
-                guard access.permissions.send, let sender = services.sender else {
+                guard isPermitted, let sender = services.sender else {
                     throw ExtensionError.notPermitted("send data")
                 }
                 let response = try sender.waitForResponse(
-                    to: makeRequest(), seconds: max(0, requestDeadline.timeIntervalSinceNow)
+                    to: makeRequest(), seconds: requestDeadline.timeIntervalSinceNow
                 )
                 return ["status": response.status, "headers": response.headers, "text": response.text]
             }
         }
         let post: @convention(block) (String, JSValue) -> Any = { settingID, body in
-            send { ExtensionRequest(settingID: settingID, body: try json(from: body)) }
+            send(isPermitted: access.permissions.usesAddresses) {
+                ExtensionRequest(settingID: settingID, body: try json(from: body))
+            }
         }
         beacon.setObject(post, forKeyedSubscript: "post" as NSString)
 
         let request: @convention(block) (String, JSValue) -> Any = { settingID, options in
-            send {
+            send(isPermitted: access.permissions.request) {
                 guard options.isObject else { return ExtensionRequest(settingID: settingID, method: .get) }
                 let body = options.objectForKeyedSubscript("body").flatMap { $0.isUndefined ? nil : $0 }
                 return try ExtensionRequest(

@@ -186,7 +186,7 @@ final class SettingsModel {
         case .extensionSettings(let id): openSettings(ofExtension: id)
         case .liveCommandTrigger: select(liveCommandTrigger.wrappingNeighbor(at: 1))
         case .extensionSetting(let id), .saveExtensionSetting(let id): saveTypedValue(of: id)
-        case .removeExtensionSetting(let id): setValue(nil, of: id)
+        case .removeExtensionSetting(let id): removeValue(of: id)
         case .clipboardHistory: clipboardHistory.isEnabled.toggle()
         case .clearClipboardHistory: clipboardHistory.clear()
         case .automaticUpdates: updater.automaticallyInstallsUpdates.toggle()
@@ -224,7 +224,7 @@ extension SettingsModel {
     }
 
     func select(_ trigger: LiveCommandTrigger) {
-        setValue(trigger.rawValue, of: ExtensionSettings.triggerID)
+        save(ExtensionSettings.triggerID) { try extensions.settings.setTrigger(trigger, ofExtension: $0) }
     }
 
     func moveLiveCommandTrigger(by offset: Int) {
@@ -259,7 +259,7 @@ extension SettingsModel {
             settingErrors[settingID] = Self.invalidValueMessage(for: setting.type)
             return
         }
-        setValue(value, of: settingID)
+        save(settingID) { try extensions.settings.setValue(value, of: setting, ofExtension: $0) }
         if settingErrors[settingID] == nil, let firstMissingSetting {
             selectedControl = .extensionSetting(id: firstMissingSetting.id)
         }
@@ -273,10 +273,15 @@ extension SettingsModel {
         }
     }
 
-    private func setValue(_ value: String?, of settingID: String) {
+    private func removeValue(of settingID: String) {
+        guard let setting = openExtension?.settings.first(where: { $0.id == settingID }) else { return }
+        save(settingID) { try extensions.settings.setValue(nil, of: setting, ofExtension: $0) }
+    }
+
+    private func save(_ settingID: String, with change: (_ extensionID: String) throws -> Void) {
         guard let openExtension else { return }
         do {
-            try extensions.settings.setValue(value, of: settingID, ofExtension: openExtension.id)
+            try change(openExtension.id)
             typedValues[settingID] = nil
             settingErrors[settingID] = nil
         } catch {

@@ -24,6 +24,9 @@ final class ExtensionSettings {
     /// Has a space, so no setting of an extension can have the same identifier.
     static let triggerID = "live trigger"
 
+    /// The key of the type that a setting had when its value was saved. Has a space for the same reason.
+    private static func typeID(of settingID: String) -> String { "type \(settingID)" }
+
     private var values: [String: [String: String]] = [:]
     private let directory: URL
 
@@ -37,12 +40,21 @@ final class ExtensionSettings {
         }
     }
 
-    /// The saved values by setting. Leaves out values that do not fit, because an update can change a setting's type.
+    /// The saved values by setting. Leaves out values that were saved for another type: scripts read `text` settings,
+    /// so an update could otherwise turn a secret into one and read it.
     func values(for installedExtension: InstalledExtension) -> [String: String] {
         let saved = values[installedExtension.id] ?? [:]
         return installedExtension.settings.reduce(into: [:]) { values, setting in
-            values[setting.id] = saved[setting.id].flatMap { Self.value(from: $0, for: setting.type) }
+            guard let value = saved[setting.id],
+                  Self.type(of: value, savedAs: saved[Self.typeID(of: setting.id)]) == setting.type else { return }
+            values[setting.id] = Self.value(from: value, for: setting.type)
         }
+    }
+
+    /// Older versions saved no types and had only addresses and secrets.
+    private static func type(of value: String, savedAs name: String?) -> ExtensionManifest.Setting.Kind? {
+        guard let name else { return self.value(from: value, for: .url) == nil ? .secret : .url }
+        return ExtensionManifest.Setting.Kind(rawValue: name)
     }
 
     func isComplete(for installedExtension: InstalledExtension) -> Bool {
@@ -54,10 +66,25 @@ final class ExtensionSettings {
         values[extensionID]?[Self.triggerID].flatMap(LiveCommandTrigger.init) ?? .pause
     }
 
+    func setTrigger(_ trigger: LiveCommandTrigger, ofExtension extensionID: String) throws {
+        try save([Self.triggerID: trigger.rawValue], ofExtension: extensionID)
+    }
+
     /// Saves the value, or removes the saved one when it is `nil`.
-    func setValue(_ value: String?, of settingID: String, ofExtension extensionID: String) throws {
+    func setValue(
+        _ value: String?, of setting: ExtensionManifest.Setting, ofExtension extensionID: String
+    ) throws {
+        try save(
+            [setting.id: value, Self.typeID(of: setting.id): value.map { _ in setting.type.rawValue }],
+            ofExtension: extensionID
+        )
+    }
+
+    private func save(_ changes: [String: String?], ofExtension extensionID: String) throws {
         var saved = values[extensionID] ?? [:]
-        saved[settingID] = value
+        for (key, value) in changes {
+            saved[key] = value
+        }
 
         let fileManager = FileManager.default
         try fileManager.createDirectory(
