@@ -62,7 +62,7 @@ struct ExtensionResults {
             return customOptions + ResultOption.options(for: url)
         case .paste(let text):
             return customOptions + [ResultOption(title: "Copy", symbolName: "doc.on.doc", action: .copy(text))]
-        case .copy:
+        case .copy, .run, .close:
             return customOptions
         }
     }

@@ -133,6 +133,10 @@ extension LauncherModel {
     }
 
     private func perform(_ action: ExtensionAction) {
+        if case .run(let id, let argument) = action {
+            runExtensionAction(id, argument: argument)
+            return
+        }
         if var session = commandSession {
             session.isFinished = true
             updateCommandSession(session)
@@ -151,6 +155,8 @@ extension LauncherModel {
         case .paste(let text):
             clipboardHistory.copy(text)
             workspace.pasteIntoFocusedField()
+        case .run, .close:
+            break
         }
     }
 

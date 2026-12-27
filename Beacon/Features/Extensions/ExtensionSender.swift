@@ -11,25 +11,33 @@ nonisolated struct ExtensionSender: Sendable {
 
     private static let maximumResponseSize = 1_000_000
 
-    let send: @Sendable (_ body: Data, _ settingID: String) async throws -> Response
+    let send: @Sendable (ExtensionRequest) async throws -> Response
 
-    /// Posts JSON to the address in the setting, together with the secrets of the extension.
-    static func posting(
+    /// Sends requests to the addresses in the settings, together with the secrets of the extension.
+    static func sending(
         with settings: [ExtensionManifest.Setting],
         values: [String: String],
         session: URLSession = .shared
     ) -> ExtensionSender {
-        ExtensionSender { body, settingID in
+        ExtensionSender { extensionRequest in
+            let settingID = extensionRequest.settingID
             guard settings.contains(where: { $0.id == settingID && $0.type == .url }),
-                  let url = values[settingID].flatMap(URL.init) else {
+                  let address = values[settingID].flatMap(URL.init) else {
                 throw ExtensionError.request("The extension has no address for “\(settingID)” in its settings.")
             }
+            let url = try ExtensionAccess.address(
+                address, path: extensionRequest.path, query: extensionRequest.query
+            )
             var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = body
+            request.httpMethod = extensionRequest.method.rawValue
+            if let body = extensionRequest.body {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = body
+            }
             let secretHeaders = settings.compactMap { setting in
-                setting.type == .secret ? setting.header.map { (name: $0, value: values[setting.id]) } : nil
+                setting.type == .secret
+                    ? setting.header.map { (name: $0, value: values[setting.id].map(setting.headerValue)) }
+                    : nil
             }
             for header in secretHeaders {
                 request.setValue(header.value, forHTTPHeaderField: header.name)
@@ -50,11 +58,11 @@ nonisolated struct ExtensionSender: Sendable {
 
     /// Waits for the response, because scripts are synchronous. Never call it from the main actor or a task: the
     /// request needs a free thread to finish.
-    func waitForResponse(to body: Data, settingID: String, seconds: Double) throws -> Response {
+    func waitForResponse(to request: ExtensionRequest, seconds: Double) throws -> Response {
         let outcome = Outcome()
         let task = Task.detached(priority: .userInitiated) {
             do {
-                outcome.finish(with: .success(try await send(body, settingID)))
+                outcome.finish(with: .success(try await send(request)))
             } catch {
                 outcome.finish(with: .failure(error))
             }

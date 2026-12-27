@@ -21,6 +21,10 @@ struct ExtensionSettingsTests {
         for text in ["", " ", "a\nX-Other: b", "ключ", String(repeating: "a", count: 513)] {
             #expect(ExtensionSettings.value(from: text, for: .secret) == nil)
         }
+        #expect(ExtensionSettings.value(from: " Привет, team ", for: .text) == "Привет, team")
+        for text in ["", " ", "a\nb", String(repeating: "a", count: 513)] {
+            #expect(ExtensionSettings.value(from: text, for: .text) == nil)
+        }
     }
 
     @Test func valuesAreSavedForThePersonOnlyUntilTheExtensionIsUninstalled() throws {
@@ -37,6 +41,28 @@ struct ExtensionSettingsTests {
         manager.uninstall("test")
         #expect(manager.settings.values(for: installedExtension).isEmpty)
         #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func savedDataIsDeletedWithTheExtension() throws {
+        let manager = try sandbox.installedManager()
+        let storage = manager.storage(ofExtension: "test")
+        try storage.save("[1]")
+        #expect(storage.load() == "[1]")
+        manager.uninstall("test")
+        #expect(storage.load() == nil)
+    }
+
+    @Test func optionalSettingsCanStayEmpty() throws {
+        let name = ExtensionManifest.Setting(id: "name", title: "Name", type: .text, optional: true)
+        let manager = try sandbox.installedManager(.live(settings: [.webhook, name]))
+        let installedExtension = try #require(manager.installedExtension(withID: "test"))
+        #expect(!manager.settings.isComplete(for: installedExtension))
+        try manager.settings.setValue(Self.address, of: "webhook", ofExtension: "test")
+        #expect(manager.settings.isComplete(for: installedExtension))
+
+        let model = try SettingsModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        model.openSettings(ofExtension: "test")
+        #expect(model.selectedControl != .extensionSetting(id: "name"))
     }
 
     @Test func commandsOpenTheSettingsUntilTheyAreComplete() throws {

@@ -67,7 +67,7 @@ final class LauncherModel {
         self.workspace = workspace
         extensionResults = ExtensionResults(workspace: workspace)
         extensionControls = ExtensionListingControls(extensions: extensions)
-        commandRunner = ExtensionCommandRunner(settings: extensions.settings)
+        commandRunner = ExtensionCommandRunner(extensions: extensions)
         clipboardResults = ClipboardResults(workspace: workspace)
         imagePreviewer = ClipboardImagePreviewer(clipboardHistory: clipboardHistory)
         search = LauncherSearch(
@@ -154,6 +154,8 @@ extension LauncherModel {
             closeImagePreview()
         } else if listingIDShowingPermissions != nil {
             extensionControls.hidePermissions()
+        } else if returnToPreviousItems() {
+            return
         } else if isShowingPage {
             show(.home)
         } else {

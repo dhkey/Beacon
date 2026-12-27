@@ -42,7 +42,7 @@ struct ExtensionRuntimeTests {
         autoreleasepool {
             let probe = ReleaseProbe()
             releasedWithScript = probe
-            let sender = ExtensionSender { _, _ in
+            let sender = ExtensionSender { _ in
                 withExtendedLifetime(probe) { ExtensionSender.Response(status: 200, text: "") }
             }
             _ = try? ExtensionRuntime.runCommand(commandID, source: script, access: access, sender: sender)
@@ -149,6 +149,57 @@ struct ExtensionRuntimeTests {
                 options: [{ title: 'a', action: { type: 'paste', text: 'b' } }] }
                 """)
         }
+    }
+
+    @Test func actionsGetTheirArgumentAndAreSeparateFromCommands() throws {
+        let source = """
+            beacon.registerCommand("list", () => [
+              { title: "Start", action: { type: "run", action: "start", argument: "7" } },
+            ]);
+            beacon.registerAction("start", (id) => [{ title: `Started ${id}`, action: { type: "close" } }]);
+            """
+        let items = try ExtensionRuntime.run(.command("list", query: nil), source: source, access: access)
+        #expect(items.map(\.action) == [.run(action: "start", argument: "7")])
+        let result = try ExtensionRuntime.run(.action("start", argument: "7"), source: source, access: access)
+        #expect(result.map(\.title) == ["Started 7"])
+        #expect(result.map(\.action) == [.close])
+
+        #expect(throws: ExtensionError.actionNotFound("list")) {
+            try ExtensionRuntime.run(.action("list", argument: nil), source: source, access: access)
+        }
+        #expect(throws: ExtensionError.commandNotFound("start")) {
+            try ExtensionRuntime.run(.command("start", query: nil), source: source, access: access)
+        }
+    }
+
+    @Test func scriptsKeepDataAndReadTextSettings() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "data/test.json")
+        let services = ExtensionRuntime.Services(storage: ExtensionStorage(file: file), textSettings: ["name": "Ada"])
+        func run(_ body: String) throws -> String? {
+            try ExtensionRuntime.run(
+                .command("run", query: nil),
+                source: """
+                    beacon.registerCommand("run", () => {
+                      \(body)
+                      return [{ title: String(title), action: { type: "close" } }];
+                    });
+                    """,
+                access: access,
+                services: services
+            ).first?.title
+        }
+        #expect(try run("const title = beacon.load();") == "null")
+        #expect(try run("beacon.save({ count: 2 }); const title = beacon.settings.name;") == "Ada")
+        #expect(try run("const title = beacon.load().count;") == "2")
+        #expect(try run("const title = beacon.settings.token;") == "undefined")
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        #expect(attributes[.posixPermissions] as? Int == 0o600)
+
+        #expect(throws: ExtensionError.self) { try run("beacon.save('a'.repeat(1_000_001)); const title = '';") }
+        #expect(throws: ExtensionError.self) { try run("beacon.save(undefined); const title = '';") }
+        #expect(try run("const title = beacon.load().count;") == "2")
     }
 
     // MARK: - Helpers

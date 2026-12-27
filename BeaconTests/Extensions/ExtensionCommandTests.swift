@@ -78,6 +78,64 @@ struct ExtensionCommandTests {
         #expect(model.optionsMenu?.options.map(\.title) == ["Copy Link"])
     }
 
+    @Test func actionsShowTheirItemsAndEscapeReturnsToTheList() async throws {
+        let manager = try sandbox.installedManager(script: """
+            beacon.registerCommand("open-recent", () => ["Alpha", "Beta"].map((title) => (
+              { title, action: { type: "run", action: "start", argument: title } }
+            )));
+            beacon.registerAction("start", (title) => {
+              if (title === "Beta") throw new Error("no luck");
+              return [{ title: `Started ${title}`, action: { type: "close" } }];
+            });
+            """)
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        var dismissalCount = 0
+        model.onDismiss = { dismissalCount += 1 }
+        model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        try await waitUntilLoaded(model)
+
+        model.query = "beta"
+        model.runSelected()
+        #expect(model.commandSession?.isLoading == true)
+        #expect(model.selectedResult == nil)
+        #expect(model.query.isEmpty)
+        try await waitUntilLoaded(model)
+        #expect(model.commandSession?.errorMessage?.contains("no luck") == true)
+
+        model.goBack()
+        #expect(model.query == "beta")
+        #expect(model.results.map(\.title) == ["Beta"])
+        #expect(model.commandSession?.errorMessage == nil)
+
+        model.query = "alpha"
+        model.runSelected()
+        try await waitUntilLoaded(model)
+        #expect(model.results.map(\.title) == ["Started Alpha"])
+        #expect(dismissalCount == 0)
+        model.runSelected()
+        #expect(dismissalCount == 1)
+    }
+
+    @Test func leavingARunningActionIgnoresItsOutcome() async throws {
+        let manager = try sandbox.installedManager(script: """
+            beacon.registerCommand("open-recent", () => [
+              { title: "Alpha", action: { type: "run", action: "start" } },
+            ]);
+            beacon.registerAction("start", () => [{ title: "Started", action: { type: "close" } }]);
+            """)
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        try await waitUntilLoaded(model)
+
+        model.runSelected()
+        model.goBack()
+        #expect(model.results.map(\.title) == ["Alpha"])
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.results.map(\.title) == ["Alpha"])
+        model.goBack()
+        #expect(model.commandSession == nil)
+    }
+
     @Test func failingExtensionCommandShowsItsError() async throws {
         let manager = try sandbox.installedManager(script: """
             beacon.registerCommand("open-recent", () => { throw new Error("no recent items"); });

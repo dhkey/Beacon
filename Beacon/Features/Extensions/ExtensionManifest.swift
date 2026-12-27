@@ -25,6 +25,7 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
             case url
             /// Text such as a password that Beacon sends in a header of every request.
             case secret
+            case text
         }
 
         let id: String
@@ -33,6 +34,15 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
         let type: Kind
         /// The name of the header that has the secret.
         var header: String?
+        /// The authentication scheme that goes before the secret in the header, such as `Bearer`.
+        var scheme: String?
+        var optional: Bool?
+
+        var isRequired: Bool { optional != true }
+
+        func headerValue(for secret: String) -> String {
+            scheme.map { "\($0) \(secret)" } ?? secret
+        }
     }
 
     let id: String
@@ -81,20 +91,26 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
         guard settings.count <= 10,
               settings.allSatisfy({ Self.isValidIdentifier($0.id) }),
               Set(settings.map(\.id)).count == settings.count,
-              settings.allSatisfy({ ($0.type == .secret) == ($0.header.map(Self.isValidHeader) ?? false) }) else {
+              settings.allSatisfy({ ($0.type == .secret) == ($0.header.map(Self.isValidHeader) ?? false) }),
+              settings.allSatisfy({ $0.scheme == nil || $0.type == .secret }),
+              settings.compactMap(\.scheme).allSatisfy(Self.isValidToken) else {
             throw ExtensionError.invalidManifest("The settings are not valid.")
         }
-        let hasSettings = !settings.isEmpty
         let hasAddress = settings.contains { $0.type == .url }
         let maySend = permissions?.send ?? false
-        guard hasAddress == hasSettings, maySend == hasSettings else {
-            throw ExtensionError.invalidManifest("Settings need an address and the permission to send data, and the permission needs settings.")
+        let hasSecret = settings.contains { $0.type == .secret }
+        guard maySend == hasAddress, hasAddress || !hasSecret else {
+            throw ExtensionError.invalidManifest("Secrets need an address, and an address and the permission to send data need each other.")
         }
     }
 
     private static func isValidHeader(_ name: String) -> Bool {
         let reserved = ["connection", "content-length", "content-type", "host", "transfer-encoding"]
-        return (1...50).contains(name.count) && !reserved.contains(name.lowercased())
+        return isValidToken(name) && !reserved.contains(name.lowercased())
+    }
+
+    private static func isValidToken(_ name: String) -> Bool {
+        (1...50).contains(name.count)
             && name.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0 == "-" || ("0"..."9").contains($0)) }
     }
 
