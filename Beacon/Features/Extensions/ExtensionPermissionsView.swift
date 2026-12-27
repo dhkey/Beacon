@@ -4,6 +4,7 @@ struct ExtensionPermissionsView: View {
     let listing: ExtensionManager.Listing
     let isInstallSelected: Bool
     let applicationName: (String) -> String?
+    let destinations: [String]
     let scheme: ColorScheme
     let onInstall: () -> Void
 
@@ -25,10 +26,10 @@ struct ExtensionPermissionsView: View {
             }
             section("links to", permissions.hosts) { ($0, "") }
             section("sends", permissions.send ? [ExtensionPermissions.sendName] : []) {
-                ($0, "to the addresses you enter in its settings")
+                ("\($0) to \(destinationList)", "")
             }
-            section("requests", permissions.request ? [ExtensionPermissions.requestName] : []) {
-                ($0, "read, changed, or deleted at and below the addresses you enter")
+            section("sends", permissions.request ? [ExtensionPermissions.requestName] : []) {
+                ("\($0) to \(destinationList)", "can read, change, or delete data")
             }
             if listing.needsApproval {
                 confirmation
@@ -45,6 +46,10 @@ struct ExtensionPermissionsView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Permissions of \(listing.name)")
         .accessibilityIdentifier("extensionPermissions")
+    }
+
+    private var destinationList: String {
+        destinations.isEmpty ? "the addresses you enter" : destinations.formatted(.list(type: .and))
     }
 
     private var confirmation: some View {

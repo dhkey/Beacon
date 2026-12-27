@@ -81,6 +81,21 @@ final class ExtensionManager {
         return storage
     }
 
+    func destinations(ofExtension id: String) -> [String] {
+        guard let installedExtension = installedExtension(withID: id) else { return [] }
+        let values = settings.values(for: installedExtension)
+        return installedExtension.settings.filter { $0.type == .url }.reduce(into: []) { destinations, setting in
+            let destination = Self.destination(of: setting, address: values[setting.id])
+            if !destinations.contains(destination) { destinations.append(destination) }
+        }
+    }
+
+    private static func destination(of setting: ExtensionManifest.Setting, address: String?) -> String {
+        guard let url = address.flatMap(URL.init), let host = url.host() else { return "the address you enter" }
+        guard !setting.isSecret else { return "the secret address you entered" }
+        return url.port.map { "\(host):\($0)" } ?? host
+    }
+
     private func catalogEntry(withID id: String) -> ExtensionCatalog.Entry? {
         catalog.first { $0.id == id }
     }

@@ -93,6 +93,7 @@ struct ResultsList: View {
                 listing: listing,
                 isInstallSelected: selectedButton == .install,
                 applicationName: { model.applicationName(for: $0) },
+                destinations: model.extensions.destinations(ofExtension: listing.id),
                 scheme: scheme,
                 onInstall: { model.installOrUpdate(listing) }
             )

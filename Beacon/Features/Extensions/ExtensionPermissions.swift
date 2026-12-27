@@ -41,7 +41,7 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
     }
 
     static let sendName = "Data"
-    static let requestName = "Any data"
+    static let requestName = "Requests"
 
     func validate() throws {
         guard read.count <= 10, applications.count <= 10, hosts.count <= 10 else {
