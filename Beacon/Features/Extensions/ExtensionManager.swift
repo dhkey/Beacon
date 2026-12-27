@@ -51,6 +51,7 @@ final class ExtensionManager {
     let directory: URL
     let settings: ExtensionSettings
     private let dataDirectory: URL
+    @ObservationIgnored private var storages: [String: ExtensionStorage] = [:]
     private let repositoryURL: URL
     private let session: URLSession
 
@@ -75,7 +76,10 @@ final class ExtensionManager {
     }
 
     func storage(ofExtension id: String) -> ExtensionStorage {
-        ExtensionStorage(file: dataDirectory.appending(path: "\(id).json"))
+        if let storage = storages[id] { return storage }
+        let storage = ExtensionStorage(file: dataDirectory.appending(path: "\(id).json"))
+        storages[id] = storage
+        return storage
     }
 
     private func catalogEntry(withID id: String) -> ExtensionCatalog.Entry? {
@@ -157,6 +161,7 @@ final class ExtensionManager {
             try FileManager.default.removeItem(at: installedExtension.directory)
             settings.removeAll(ofExtension: id)
             storage(ofExtension: id).remove()
+            storages[id] = nil
         } catch {
             errorMessage = error.localizedDescription
         }

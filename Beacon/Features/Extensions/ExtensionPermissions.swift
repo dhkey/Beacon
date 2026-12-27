@@ -7,12 +7,18 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
     var hosts: [String] = []
     /// Whether the script may send data to the addresses in the extension's settings.
     var send = false
+    /// Whether the script may send every kind of request to these addresses and everything below them.
+    var request = false
 
-    init(read: [String] = [], applications: [String] = [], hosts: [String] = [], send: Bool = false) {
+    init(
+        read: [String] = [], applications: [String] = [], hosts: [String] = [],
+        send: Bool = false, request: Bool = false
+    ) {
         self.read = read
         self.applications = applications
         self.hosts = hosts
         self.send = send
+        self.request = request
     }
 
     init(from decoder: Decoder) throws {
@@ -21,16 +27,21 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
         applications = try container.decodeIfPresent([String].self, forKey: .applications) ?? []
         hosts = try container.decodeIfPresent([String].self, forKey: .hosts) ?? []
         send = try container.decodeIfPresent(Bool.self, forKey: .send) ?? false
+        request = try container.decodeIfPresent(Bool.self, forKey: .request) ?? false
     }
+
+    var usesAddresses: Bool { send || request }
 
     func added(to other: ExtensionPermissions) -> Set<String> {
         Set(read).subtracting(other.read)
             .union(Set(applications).subtracting(other.applications))
             .union(Set(hosts).subtracting(other.hosts))
             .union(send && !other.send ? [Self.sendName] : [])
+            .union(request && !other.request ? [Self.requestName] : [])
     }
 
     static let sendName = "Data"
+    static let requestName = "Any data"
 
     func validate() throws {
         guard read.count <= 10, applications.count <= 10, hosts.count <= 10 else {

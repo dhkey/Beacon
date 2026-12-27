@@ -11,13 +11,22 @@ nonisolated struct ExtensionSender: Sendable {
 
     private static let maximumResponseSize = 1_000_000
 
+    /// Keeps nothing: answers and secrets would stay in the shared cache after the extension is uninstalled.
+    static let privateSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        return URLSession(configuration: configuration)
+    }()
+
     let send: @Sendable (ExtensionRequest) async throws -> Response
 
     /// Sends requests to the addresses in the settings, together with the secrets of the extension.
     static func sending(
         with settings: [ExtensionManifest.Setting],
         values: [String: String],
-        session: URLSession = .shared
+        session: URLSession = privateSession
     ) -> ExtensionSender {
         ExtensionSender { extensionRequest in
             let settingID = extensionRequest.settingID
@@ -34,31 +43,48 @@ nonisolated struct ExtensionSender: Sendable {
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.httpBody = body
             }
-            let secretHeaders = settings.compactMap { setting in
-                setting.type == .secret
-                    ? setting.header.map { (name: $0, value: values[setting.id].map(setting.headerValue)) }
-                    : nil
-            }
-            for header in secretHeaders {
-                request.setValue(header.value, forHTTPHeaderField: header.name)
+            for setting in settings where setting.type == .secret {
+                guard let header = setting.header else { continue }
+                request.setValue(values[setting.id].map(setting.headerValue), forHTTPHeaderField: header)
             }
 
-            let redirection = Redirection(secretHeaders: secretHeaders.map(\.name))
-            let (data, response) = try await session.data(for: request, delegate: redirection)
-            guard let response = response as? HTTPURLResponse, data.count <= maximumResponseSize else {
-                throw ExtensionError.request("\(url.host() ?? "The server") sent an answer that Beacon cannot read.")
-            }
+            let (bytes, response) = try await session.bytes(for: request, delegate: Redirection())
+            guard let response = response as? HTTPURLResponse else { throw unreadableAnswer }
+            let data = try await data(from: bytes, expectedSize: response.expectedContentLength)
             var headers: [String: String] = [:]
             for case (let name as String, let value as String) in response.allHeaderFields {
                 headers[name.lowercased()] = value
             }
+            // A redirect that was not followed can name the address that the person entered.
+            headers["location"] = nil
             return Response(status: response.statusCode, headers: headers, text: String(decoding: data, as: UTF8.self))
         }
+    }
+
+    private static let unreadableAnswer = ExtensionError.request("The server sent an answer that Beacon cannot read.")
+
+    /// Stops as soon as the answer is too large, so it never fills the memory.
+    private static func data(from bytes: URLSession.AsyncBytes, expectedSize: Int64) async throws -> Data {
+        var data = Data()
+        do {
+            guard expectedSize <= maximumResponseSize else { throw unreadableAnswer }
+            for try await byte in bytes {
+                guard data.count < maximumResponseSize else { throw unreadableAnswer }
+                data.append(byte)
+            }
+        } catch {
+            bytes.task.cancel()
+            throw error
+        }
+        return data
     }
 
     /// Waits for the response, because scripts are synchronous. Never call it from the main actor or a task: the
     /// request needs a free thread to finish.
     func waitForResponse(to request: ExtensionRequest, seconds: Double) throws -> Response {
+        guard seconds > 0 else {
+            throw ExtensionError.request("The request was not sent, because the ones before it took too long.")
+        }
         let outcome = Outcome()
         let task = Task.detached(priority: .userInitiated) {
             do {
@@ -69,19 +95,13 @@ nonisolated struct ExtensionSender: Sendable {
         }
         guard let result = outcome.wait(seconds: seconds) else {
             task.cancel()
-            throw ExtensionError.request("The answer took too long.")
+            throw ExtensionError.request("The answer took too long. The request may still have arrived.")
         }
         return try result.get()
     }
 
-    /// Keeps the secrets away from other servers when the address redirects to one.
+    /// Follows redirects only within the same server, so neither the data nor the secrets reach another one.
     final class Redirection: NSObject, URLSessionTaskDelegate {
-        private let secretHeaders: [String]
-
-        init(secretHeaders: [String]) {
-            self.secretHeaders = secretHeaders
-        }
-
         // The compiler of Xcode 26.6 crashes on the async version of this method.
         func urlSession(
             _ session: URLSession,
@@ -90,16 +110,19 @@ nonisolated struct ExtensionSender: Sendable {
             newRequest request: URLRequest,
             completionHandler: @escaping @Sendable (URLRequest?) -> Void
         ) {
-            completionHandler(self.request(request, redirectedFrom: task.originalRequest?.url))
+            let staysOnServer = Self.isSameServer(request.url, task.originalRequest?.url)
+            completionHandler(staysOnServer ? request : nil)
         }
 
-        func request(_ request: URLRequest, redirectedFrom url: URL?) -> URLRequest {
-            guard request.url?.host() != url?.host() else { return request }
-            var request = request
-            for name in secretHeaders {
-                request.setValue(nil, forHTTPHeaderField: name)
-            }
-            return request
+        static func isSameServer(_ url: URL?, _ other: URL?) -> Bool {
+            guard let url = url.flatMap(server), let other = other.flatMap(server) else { return false }
+            return url == other
+        }
+
+        private static func server(of url: URL) -> [String]? {
+            guard let scheme = url.scheme?.lowercased(), let host = url.host()?.lowercased() else { return nil }
+            let port = url.port ?? (scheme == "https" ? 443 : 80)
+            return [scheme, host, String(port)]
         }
     }
 

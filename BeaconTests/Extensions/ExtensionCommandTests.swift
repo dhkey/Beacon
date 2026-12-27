@@ -136,6 +136,45 @@ struct ExtensionCommandTests {
         #expect(model.commandSession == nil)
     }
 
+    @Test func choosingAnItemAgainDoesNotRepeatItsRunningAction() async throws {
+        let end = sandbox.root.appending(path: "end")
+        let manager = try sandbox.installedManager(script: """
+            beacon.registerCommand("open-recent", () => [
+              { title: "Alpha", action: { type: "run", action: "start", argument: "Alpha" } },
+            ]);
+            beacon.registerAction("start", () => {
+              const runs = (beacon.load() ?? 0) + 1;
+              beacon.save(runs);
+              while (!beacon.fileExists("\(end.path)"));
+              return [{ title: `Run ${runs}`, action: { type: "close" } }];
+            });
+            """)
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
+        model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        try await waitUntilLoaded(model)
+
+        model.runSelected()
+        let storage = manager.storage(ofExtension: "test")
+        try await waitUntil { storage.load() == "1" }
+        model.goBack()
+        model.runSelected()
+        #expect(model.commandSession?.isLoading == true)
+        model.query = "typed"
+        model.query = ""
+        try Data().write(to: end)
+        try await waitUntilLoaded(model)
+        #expect(model.results.map(\.title) == ["Run 1"])
+        #expect(storage.load() == "1")
+
+        model.goBack()
+        model.goBack()
+        model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
+        try await waitUntilLoaded(model)
+        model.runSelected()
+        try await waitUntilLoaded(model)
+        #expect(model.results.map(\.title) == ["Run 2"])
+    }
+
     @Test func failingExtensionCommandShowsItsError() async throws {
         let manager = try sandbox.installedManager(script: """
             beacon.registerCommand("open-recent", () => { throw new Error("no recent items"); });

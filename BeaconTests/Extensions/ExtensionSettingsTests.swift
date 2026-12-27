@@ -30,7 +30,7 @@ struct ExtensionSettingsTests {
     @Test func valuesAreSavedForThePersonOnlyUntilTheExtensionIsUninstalled() throws {
         let manager = try sandbox.installedManager(.live(settings: [.webhook]))
         let installedExtension = try #require(manager.installedExtension(withID: "test"))
-        try manager.settings.setValue(Self.address, of: "webhook", ofExtension: "test")
+        try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
 
         let directory = sandbox.settingsDirectory
         #expect(ExtensionSettings(directory: directory).values(for: installedExtension) == ["webhook": Self.address])
@@ -43,6 +43,34 @@ struct ExtensionSettingsTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test func updatesCannotReadASecretByChangingTheTypeOfItsSetting() throws {
+        let manager = try sandbox.installedManager(.live(settings: [.webhook, .token]))
+        try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
+        try manager.settings.setValue("s3cret", of: .token, ofExtension: "test")
+
+        let update = InstalledExtension(manifest: .live(settings: Self.readableSettings), directory: sandbox.root)
+        #expect(manager.settings.values(for: update).isEmpty)
+        #expect(!manager.settings.isComplete(for: update))
+    }
+
+    @Test func valuesOfOlderVersionsStayAddressesAndSecrets() throws {
+        try FileManager.default.createDirectory(at: sandbox.settingsDirectory, withIntermediateDirectories: true)
+        let saved = ["webhook": Self.address, "token": "s3cret"]
+        try JSONEncoder().encode(saved).write(to: sandbox.settingsDirectory.appending(path: "test.json"))
+
+        let settings = ExtensionSettings(directory: sandbox.settingsDirectory)
+        func values(_ declared: [ExtensionManifest.Setting]) -> [String: String] {
+            settings.values(for: InstalledExtension(manifest: .live(settings: declared), directory: sandbox.root))
+        }
+        #expect(values([.webhook, .token]) == saved)
+        #expect(values(Self.readableSettings).isEmpty)
+    }
+
+    private static let readableSettings = [
+        ExtensionManifest.Setting(id: "webhook", title: "Webhook", type: .text),
+        ExtensionManifest.Setting(id: "token", title: "Token", type: .text)
+    ]
+
     @Test func savedDataIsDeletedWithTheExtension() throws {
         let manager = try sandbox.installedManager()
         let storage = manager.storage(ofExtension: "test")
@@ -50,6 +78,13 @@ struct ExtensionSettingsTests {
         #expect(storage.load() == "[1]")
         manager.uninstall("test")
         #expect(storage.load() == nil)
+        #expect(throws: ExtensionError.self) { try storage.save("[2]") }
+        #expect(storage.load() == nil)
+
+        try sandbox.install(.recentItems())
+        manager.loadInstalledExtensions()
+        try manager.storage(ofExtension: "test").save("[3]")
+        #expect(manager.storage(ofExtension: "test").load() == "[3]")
     }
 
     @Test func optionalSettingsCanStayEmpty() throws {
@@ -57,7 +92,7 @@ struct ExtensionSettingsTests {
         let manager = try sandbox.installedManager(.live(settings: [.webhook, name]))
         let installedExtension = try #require(manager.installedExtension(withID: "test"))
         #expect(!manager.settings.isComplete(for: installedExtension))
-        try manager.settings.setValue(Self.address, of: "webhook", ofExtension: "test")
+        try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
         #expect(manager.settings.isComplete(for: installedExtension))
 
         let model = try SettingsModel(defaults: isolatedDefaults(named: #function), extensions: manager)
@@ -75,7 +110,7 @@ struct ExtensionSettingsTests {
         #expect(openedSettings == ["test"])
         #expect(model.commandSession == nil)
 
-        try manager.settings.setValue(Self.address, of: "webhook", ofExtension: "test")
+        try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
         model.runExtensionCommand(extensionID: "test", commandID: "run")
         #expect(openedSettings == ["test"])
         #expect(model.commandSession?.title == "Run Live")
