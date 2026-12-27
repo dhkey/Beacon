@@ -37,6 +37,11 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
         /// The authentication scheme that goes before the secret in the header, such as `Bearer`.
         var scheme: String?
         var optional: Bool?
+        /// Whether an address works like a password, as those of many webhooks do.
+        var secret: Bool?
+
+        /// Beacon encrypts secret values and does not show them again.
+        var isSecret: Bool { type == .secret || secret == true }
 
         var isRequired: Bool { optional != true }
 
@@ -93,6 +98,7 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
               Set(settings.map(\.id)).count == settings.count,
               settings.allSatisfy({ ($0.type == .secret) == ($0.header.map(Self.isValidHeader) ?? false) }),
               settings.allSatisfy({ $0.scheme == nil || $0.type == .secret }),
+              settings.allSatisfy({ $0.secret == nil || $0.type == .url }),
               settings.compactMap(\.scheme).allSatisfy(Self.isValidToken) else {
             throw ExtensionError.invalidManifest("The settings are not valid.")
         }

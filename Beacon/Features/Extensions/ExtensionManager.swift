@@ -123,6 +123,7 @@ final class ExtensionManager {
             return InstalledExtension(manifest: manifest, directory: folder)
         }
         .sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }
+        installed.forEach(settings.encryptSecrets)
         onInstalledExtensionsChanged?()
     }
 

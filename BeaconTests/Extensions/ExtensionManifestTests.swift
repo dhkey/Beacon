@@ -50,6 +50,7 @@ struct ExtensionManifestTests {
             try ExtensionManifest.live(settings: [], permissions: ExtensionPermissions(send: true)).validate()
         }
         try ExtensionManifest.live(settings: [.webhook, .token]).validate()
+        try ExtensionManifest.live(settings: [.init(id: "webhook", title: "Webhook", type: .url, secret: true)]).validate()
         for settings: [ExtensionManifest.Setting] in [
             [.webhook, .webhook],
             [.token],
@@ -58,6 +59,7 @@ struct ExtensionManifestTests {
             [.webhook, .init(id: "token", title: "Token", type: .secret, header: "X: 1")],
             [.init(id: "webhook", title: "Webhook", type: .url, header: "X-Token")],
             [.init(id: "webhook", title: "Webhook", type: .url, scheme: "Bearer")],
+            [.webhook, .init(id: "name", title: "Name", type: .text, secret: true)],
             [.webhook, .init(id: "token", title: "Token", type: .secret, header: "X-Token", scheme: "a: b")],
             [.webhook, .init(id: "name", title: "Name", type: .text, header: "X-Name")]
         ] {
