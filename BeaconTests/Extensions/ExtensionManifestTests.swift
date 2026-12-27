@@ -43,9 +43,23 @@ struct ExtensionManifestTests {
             [.webhook, .init(id: "token", title: "Token", type: .secret)],
             [.webhook, .init(id: "token", title: "Token", type: .secret, header: "Host")],
             [.webhook, .init(id: "token", title: "Token", type: .secret, header: "X: 1")],
-            [.init(id: "webhook", title: "Webhook", type: .url, header: "X-Token")]
+            [.init(id: "webhook", title: "Webhook", type: .url, header: "X-Token")],
+            [.init(id: "webhook", title: "Webhook", type: .url, scheme: "Bearer")],
+            [.webhook, .init(id: "token", title: "Token", type: .secret, header: "X-Token", scheme: "a: b")],
+            [.webhook, .init(id: "name", title: "Name", type: .text, header: "X-Name")]
         ] {
             #expect(throws: ExtensionError.self) { try ExtensionManifest.live(settings: settings).validate() }
+        }
+    }
+
+    @Test func textSettingsNeedNoAddress() throws {
+        let name = ExtensionManifest.Setting(id: "name", title: "Name", type: .text)
+        try ExtensionManifest.live(settings: [name], permissions: ExtensionPermissions()).validate()
+        #expect(throws: ExtensionError.self) {
+            try ExtensionManifest.live(settings: [name], permissions: ExtensionPermissions(send: true)).validate()
+        }
+        #expect(throws: ExtensionError.self) {
+            try ExtensionManifest.live(settings: [.webhook], permissions: ExtensionPermissions()).validate()
         }
     }
 

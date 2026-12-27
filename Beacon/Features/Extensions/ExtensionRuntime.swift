@@ -11,51 +11,50 @@ nonisolated enum ExtensionRuntime {
         var itemCount = 1_000
     }
 
-    /// Runs the command on a thread of its own, because it blocks the thread while it reads files or waits for an answer.
+    enum Call: Sendable {
+        case command(String, query: String?)
+        case action(String, argument: String?)
+    }
+
+    struct Services: Sendable {
+        var sender: ExtensionSender?
+        var storage: ExtensionStorage?
+        var textSettings: [String: String] = [:]
+    }
+
+    /// Runs the script on a thread of its own, because it blocks the thread while it reads files or waits for an answer.
     static func run(
-        _ commandID: String,
+        _ call: Call,
         in installedExtension: InstalledExtension,
-        query: String? = nil,
-        sender: ExtensionSender?
+        services: Services
     ) async -> Result<[ExtensionItem], Error> {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: Result {
-                    try runCommand(commandID, in: installedExtension, query: query, sender: sender)
+                    let source: String
+                    do {
+                        source = try String(contentsOf: installedExtension.scriptURL, encoding: .utf8)
+                    } catch {
+                        throw ExtensionError.script("Could not read \(installedExtension.manifest.main).")
+                    }
+                    return try run(
+                        call,
+                        source: source,
+                        sourceURL: installedExtension.scriptURL,
+                        access: ExtensionAccess(permissions: installedExtension.permissions),
+                        services: services
+                    )
                 })
             }
         }
     }
 
-    private static func runCommand(
-        _ commandID: String,
-        in installedExtension: InstalledExtension,
-        query: String?,
-        sender: ExtensionSender?
-    ) throws -> [ExtensionItem] {
-        let source: String
-        do {
-            source = try String(contentsOf: installedExtension.scriptURL, encoding: .utf8)
-        } catch {
-            throw ExtensionError.script("Could not read \(installedExtension.manifest.main).")
-        }
-        return try runCommand(
-            commandID,
-            source: source,
-            sourceURL: installedExtension.scriptURL,
-            query: query,
-            access: ExtensionAccess(permissions: installedExtension.permissions),
-            sender: sender
-        )
-    }
-
-    static func runCommand(
-        _ commandID: String,
+    static func run(
+        _ call: Call,
         source: String,
         sourceURL: URL? = nil,
-        query: String? = nil,
         access: ExtensionAccess,
-        sender: ExtensionSender? = nil,
+        services: Services = Services(),
         limits: Limits = Limits()
     ) throws -> [ExtensionItem] {
         guard let context = JSContext(), limitExecutionTime(of: context, to: limits.seconds) else {
@@ -73,22 +72,32 @@ nonisolated enum ExtensionRuntime {
             if let exceptionMessage { throw ExtensionError.script(exceptionMessage) }
         }
 
-        var handlers: [String: JSValue] = [:]
-        let registerCommand: @convention(block) (String, JSValue) -> Void = { id, handler in
-            handlers[id] = handler
+        var commands: [String: JSValue] = [:]
+        var actions: [String: JSValue] = [:]
+        let registerCommand: Registration = { id, handler in commands[id] = handler }
+        let registerAction: Registration = { id, handler in actions[id] = handler }
+        defer {
+            commands.removeAll()
+            actions.removeAll()
         }
-        defer { handlers.removeAll() }
-        installAPI(
-            in: context, access: access, sender: sender, limits: limits, registerCommand: registerCommand
-        )
+        let beacon = installAPI(in: context, access: access, services: services, limits: limits)
+        beacon.setObject(registerCommand, forKeyedSubscript: "registerCommand" as NSString)
+        beacon.setObject(registerAction, forKeyedSubscript: "registerAction" as NSString)
 
         context.evaluateScript(source, withSourceURL: sourceURL)
         try throwScriptException()
 
-        guard let handler = handlers[commandID], handler.isObject else {
-            throw ExtensionError.commandNotFound(commandID)
+        let handler: JSValue?
+        let argument: String?
+        let missingHandler: ExtensionError
+        switch call {
+        case .command(let id, let query):
+            (handler, argument, missingHandler) = (commands[id], query, .commandNotFound(id))
+        case .action(let id, let value):
+            (handler, argument, missingHandler) = (actions[id], value, .actionNotFound(id))
         }
-        let result = handler.call(withArguments: query.map { [$0] } ?? [])
+        guard let handler, handler.isObject else { throw missingHandler }
+        let result = handler.call(withArguments: argument.map { [$0] } ?? [])
         try throwScriptException()
         guard let result, !result.isUndefined, !result.isNull else { return [] }
 
@@ -124,16 +133,17 @@ nonisolated enum ExtensionRuntime {
 
     // MARK: - Host API
 
+    private typealias Registration = @convention(block) (String, JSValue) -> Void
+
     private static func installAPI(
         in context: JSContext,
         access: ExtensionAccess,
-        sender: ExtensionSender?,
-        limits: Limits,
-        registerCommand: @escaping @convention(block) (String, JSValue) -> Void
-    ) {
+        services: Services,
+        limits: Limits
+    ) -> JSValue {
         let requestDeadline = Date(timeIntervalSinceNow: limits.requestSeconds)
         let beacon = JSValue(newObjectIn: context)!
-        beacon.setObject(registerCommand, forKeyedSubscript: "registerCommand" as NSString)
+        beacon.setObject(services.textSettings, forKeyedSubscript: "settings" as NSString)
         beacon.setObject(access.homeDirectory.path, forKeyedSubscript: "homeDirectory" as NSString)
 
         // Not limited to declared paths, so extensions can leave out projects that were deleted.
@@ -157,23 +167,56 @@ nonisolated enum ExtensionRuntime {
         }
         beacon.setObject(querySQLite, forKeyedSubscript: "querySQLite" as NSString)
 
-        let post: @convention(block) (String, JSValue) -> Any = { settingID, body in
+        func send(_ makeRequest: () throws -> ExtensionRequest) -> Any {
             throwingToScript {
-                guard access.permissions.send, let sender else {
+                guard access.permissions.send, let sender = services.sender else {
                     throw ExtensionError.notPermitted("send data")
                 }
-                guard let json = stringify(body), json.isString, let text = json.toString() else {
-                    throw ExtensionError.request("The data to send must be JSON.")
-                }
                 let response = try sender.waitForResponse(
-                    to: Data(text.utf8), settingID: settingID, seconds: max(0, requestDeadline.timeIntervalSinceNow)
+                    to: makeRequest(), seconds: max(0, requestDeadline.timeIntervalSinceNow)
                 )
                 return ["status": response.status, "headers": response.headers, "text": response.text]
             }
         }
+        let post: @convention(block) (String, JSValue) -> Any = { settingID, body in
+            send { ExtensionRequest(settingID: settingID, body: try json(from: body)) }
+        }
         beacon.setObject(post, forKeyedSubscript: "post" as NSString)
+
+        let request: @convention(block) (String, JSValue) -> Any = { settingID, options in
+            send {
+                guard options.isObject else { return ExtensionRequest(settingID: settingID, method: .get) }
+                let body = options.objectForKeyedSubscript("body").flatMap { $0.isUndefined ? nil : $0 }
+                return try ExtensionRequest(
+                    settingID: settingID, options: json(from: options), body: body.map(json)
+                )
+            }
+        }
+        beacon.setObject(request, forKeyedSubscript: "request" as NSString)
+
+        installStorage(services.storage, in: beacon)
         context.setObject(beacon, forKeyedSubscript: "beacon" as NSString)
         installConsole(in: context)
+        return beacon
+    }
+
+    private static func installStorage(_ storage: ExtensionStorage?, in beacon: JSValue) {
+        let load: @convention(block) () -> Any = {
+            guard let context = JSContext.current(), let text = storage?.load(),
+                  let value = context.objectForKeyedSubscript("JSON")?.invokeMethod("parse", withArguments: [text]),
+                  !value.isUndefined else { return NSNull() }
+            return value
+        }
+        beacon.setObject(load, forKeyedSubscript: "load" as NSString)
+
+        let save: @convention(block) (JSValue) -> Any = { value in
+            throwingToScript {
+                guard let storage else { throw ExtensionError.storage("The extension cannot save data.") }
+                try storage.save(String(decoding: json(from: value), as: UTF8.self))
+                return NSNull()
+            }
+        }
+        beacon.setObject(save, forKeyedSubscript: "save" as NSString)
     }
 
     private static func installConsole(in context: JSContext) {
@@ -215,6 +258,13 @@ nonisolated enum ExtensionRuntime {
 
     private static func stringify(_ value: JSValue) -> JSValue? {
         value.context.objectForKeyedSubscript("JSON")?.invokeMethod("stringify", withArguments: [value])
+    }
+
+    private static func json(from value: JSValue) throws -> Data {
+        guard let json = stringify(value), json.isString, let text = json.toString() else {
+            throw ExtensionError.request("The data must be JSON.")
+        }
+        return Data(text.utf8)
     }
 
     private static func throwingToScript(_ body: () throws -> Any) -> Any {

@@ -121,7 +121,7 @@ final class SettingsModel {
     func openSettings(ofExtension id: String) {
         open(.extensions)
         openExtensionID = id
-        selectedControl = firstEmptySetting.map { .extensionSetting(id: $0.id) } ?? openExtension.flatMap { controls(of: $0).first }
+        selectedControl = firstMissingSetting.map { .extensionSetting(id: $0.id) } ?? openExtension.flatMap { controls(of: $0).first }
     }
 
     /// Returns `false` when there is nothing to go back to.
@@ -247,8 +247,8 @@ extension SettingsModel {
         settingErrors[settingID] = nil
     }
 
-    private var firstEmptySetting: ExtensionManifest.Setting? {
-        openExtension?.settings.first { savedValue(of: $0.id) == nil }
+    private var firstMissingSetting: ExtensionManifest.Setting? {
+        openExtension?.settings.first { $0.isRequired && savedValue(of: $0.id) == nil }
     }
 
     /// Continues with the next setting that needs a value.
@@ -260,8 +260,8 @@ extension SettingsModel {
             return
         }
         setValue(value, of: settingID)
-        if settingErrors[settingID] == nil, let firstEmptySetting {
-            selectedControl = .extensionSetting(id: firstEmptySetting.id)
+        if settingErrors[settingID] == nil, let firstMissingSetting {
+            selectedControl = .extensionSetting(id: firstMissingSetting.id)
         }
     }
 
@@ -269,6 +269,7 @@ extension SettingsModel {
         switch type {
         case .url: "Enter a full address that starts with https://."
         case .secret: "Use up to 512 Latin letters, digits, and symbols."
+        case .text: "Use up to 512 characters."
         }
     }
 

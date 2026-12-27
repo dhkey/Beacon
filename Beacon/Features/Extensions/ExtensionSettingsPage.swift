@@ -102,11 +102,12 @@ struct ExtensionSettingsPage: View {
 
     private func detail(of setting: ExtensionManifest.Setting) -> String {
         guard let value = model.savedValue(of: setting.id) else {
-            return setting.description ?? "The extension needs it to work."
+            return setting.description ?? (setting.isRequired ? "The extension needs it to work." : "Optional.")
         }
         return switch setting.type {
         case .url: "Sends data to \(URL(string: value)?.host() ?? ""). Enter another address to replace it."
         case .secret: "Saved. Enter another one to replace it."
+        case .text: "“\(value)”. Enter another one to replace it."
         }
     }
 
@@ -119,6 +120,7 @@ struct ExtensionSettingsPage: View {
             switch setting.type {
             case .url: TextField("https://", text: text)
             case .secret: SecureField("", text: text)
+            case .text: TextField("", text: text)
             }
         }
         .textFieldStyle(.plain)

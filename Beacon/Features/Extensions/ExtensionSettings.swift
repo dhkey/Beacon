@@ -45,9 +45,9 @@ final class ExtensionSettings {
         }
     }
 
-    /// Whether every setting of the extension has a value.
     func isComplete(for installedExtension: InstalledExtension) -> Bool {
-        values(for: installedExtension).count == installedExtension.settings.count
+        let values = values(for: installedExtension)
+        return installedExtension.settings.allSatisfy { !$0.isRequired || values[$0.id] != nil }
     }
 
     func trigger(ofExtension extensionID: String) -> LiveCommandTrigger {
@@ -92,6 +92,9 @@ final class ExtensionSettings {
             // Anything else, such as a line break, could add another header.
             let isPrintable = text.utf8.allSatisfy { (0x20...0x7e).contains($0) }
             return (1...512).contains(text.count) && isPrintable ? text : nil
+        case .text:
+            let hasControlCharacters = text.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+            return (1...512).contains(text.count) && !hasControlCharacters ? text : nil
         }
     }
 }

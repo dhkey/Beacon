@@ -5,12 +5,16 @@ nonisolated enum ExtensionAction: Decodable, Hashable, Sendable {
     case copy(String)
     /// Copies the text and pastes it into the field that the person came from, if there is one.
     case paste(String)
+    case run(action: String, argument: String?)
+    case close
 
     private enum CodingKeys: String, CodingKey {
         case type
         case target
         case application
         case text
+        case action
+        case argument
     }
 
     init(from decoder: Decoder) throws {
@@ -26,6 +30,13 @@ nonisolated enum ExtensionAction: Decodable, Hashable, Sendable {
             self = .copy(try container.decode(String.self, forKey: .text))
         case "paste":
             self = .paste(try container.decode(String.self, forKey: .text))
+        case "run":
+            self = .run(
+                action: try container.decode(String.self, forKey: .action),
+                argument: try container.decodeIfPresent(String.self, forKey: .argument)
+            )
+        case "close":
+            self = .close
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .type,
@@ -39,7 +50,7 @@ nonisolated enum ExtensionAction: Decodable, Hashable, Sendable {
     var text: String? {
         switch self {
         case .copy(let text), .paste(let text): text
-        case .open: nil
+        case .open, .run, .close: nil
         }
     }
 

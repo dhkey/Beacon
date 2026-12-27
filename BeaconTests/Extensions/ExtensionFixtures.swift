@@ -11,6 +11,25 @@ enum ExtensionScript {
         """
 }
 
+extension ExtensionRuntime {
+    static func runCommand(
+        _ id: String,
+        source: String,
+        query: String? = nil,
+        access: ExtensionAccess,
+        sender: ExtensionSender? = nil,
+        limits: Limits = Limits()
+    ) throws -> [ExtensionItem] {
+        try run(
+            .command(id, query: query),
+            source: source,
+            access: access,
+            services: Services(sender: sender),
+            limits: limits
+        )
+    }
+}
+
 extension ExtensionPermissions {
     static let recentItems = ExtensionPermissions(applications: ["com.example.editor"], hosts: ["example.com"])
 }

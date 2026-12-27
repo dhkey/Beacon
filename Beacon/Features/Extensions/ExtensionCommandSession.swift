@@ -1,7 +1,12 @@
 import AppKit
 
 struct ExtensionCommandSession: Identifiable {
-    let id = UUID()
+    struct PreviousPage {
+        let items: [LauncherResult]
+        let query: String
+    }
+
+    private(set) var id = UUID()
     let installedExtension: InstalledExtension
     let commandID: String
     let isLive: Bool
@@ -18,6 +23,7 @@ struct ExtensionCommandSession: Identifiable {
     var errorMessage: String?
     /// Whether the person has used a result, so there is nothing to come back to.
     var isFinished = false
+    private(set) var previousPages: [PreviousPage] = []
 
     init(command: ExtensionManifest.Command, installedExtension: InstalledExtension, icon: NSImage?) {
         let manifest = installedExtension.manifest
@@ -32,5 +38,26 @@ struct ExtensionCommandSession: Identifiable {
         placeholder = command.placeholder ?? "Search \(command.title)"
         self.icon = icon
         symbolName = manifest.icon?.symbol ?? ExtensionResults.defaultSymbolName
+    }
+
+    /// A live command comes back to the text instead, so it keeps no pages.
+    mutating func startAction(from query: String) {
+        if !isLive {
+            previousPages.append(PreviousPage(items: items, query: query))
+        }
+        items = []
+        errorMessage = nil
+        isLoading = true
+        isFinished = true
+    }
+
+    /// Gets a new identifier, so the outcome of an action that still runs is ignored.
+    mutating func returnToPreviousPage() -> PreviousPage? {
+        guard let page = previousPages.popLast() else { return nil }
+        id = UUID()
+        items = page.items
+        errorMessage = nil
+        isLoading = false
+        return page
     }
 }

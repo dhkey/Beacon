@@ -55,6 +55,24 @@ extension LauncherModel {
         }
     }
 
+    func runExtensionAction(_ id: String, argument: String?) {
+        guard var session = commandSession else { return }
+        let previousQuery = query
+        query = ""
+        session.startAction(from: previousQuery)
+        updateCommandSession(session)
+        rebuildResults()
+        commandRunner.runAction(id, argument: argument, in: session)
+    }
+
+    func returnToPreviousItems() -> Bool {
+        guard var session = commandSession, let page = session.returnToPreviousPage() else { return false }
+        updateCommandSession(session)
+        query = page.query
+        rebuildResults()
+        return true
+    }
+
     private var commandText: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -68,6 +86,7 @@ extension LauncherModel {
         session.isWaitingForReturn = runsCommandOnReturn && !text.isEmpty
         session.isLoading = !session.isWaitingForReturn && !text.isEmpty
         session.errorMessage = nil
+        session.isFinished = false
         if !session.isLoading {
             session.items = []
         }

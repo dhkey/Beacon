@@ -50,6 +50,7 @@ final class ExtensionManager {
 
     let directory: URL
     let settings: ExtensionSettings
+    private let dataDirectory: URL
     private let repositoryURL: URL
     private let session: URLSession
 
@@ -60,16 +61,21 @@ final class ExtensionManager {
     ) {
         self.directory = directory
         // Next to the extensions, because an update replaces the folder of its extension.
+        let parent = directory.deletingLastPathComponent()
         settings = ExtensionSettings(
-            directory: directory.deletingLastPathComponent()
-                .appending(path: "ExtensionSettings", directoryHint: .isDirectory)
+            directory: parent.appending(path: "ExtensionSettings", directoryHint: .isDirectory)
         )
+        dataDirectory = parent.appending(path: "ExtensionData", directoryHint: .isDirectory)
         self.repositoryURL = repositoryURL
         self.session = session
     }
 
     func installedExtension(withID id: String) -> InstalledExtension? {
         installed.first { $0.id == id }
+    }
+
+    func storage(ofExtension id: String) -> ExtensionStorage {
+        ExtensionStorage(file: dataDirectory.appending(path: "\(id).json"))
     }
 
     private func catalogEntry(withID id: String) -> ExtensionCatalog.Entry? {
@@ -150,6 +156,7 @@ final class ExtensionManager {
         do {
             try FileManager.default.removeItem(at: installedExtension.directory)
             settings.removeAll(ofExtension: id)
+            storage(ofExtension: id).remove()
         } catch {
             errorMessage = error.localizedDescription
         }

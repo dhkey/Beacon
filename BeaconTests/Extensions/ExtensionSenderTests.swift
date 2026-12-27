@@ -7,8 +7,8 @@ struct ExtensionSenderTests {
     private static let address = "https://hook.example.com/secret"
 
     @Test func scriptsPostJSONAndReadTheResponse() throws {
-        let sender = ExtensionSender { body, settingID in
-            let text = settingID + String(decoding: body, as: UTF8.self)
+        let sender = ExtensionSender { request in
+            let text = request.settingID + String(decoding: request.body ?? Data(), as: UTF8.self)
             return .init(status: 201, headers: ["x-kind": "echo"], text: text)
         }
         let items = try run(query: "Hi", permissions: ExtensionPermissions(send: true), sender: sender)
@@ -16,7 +16,7 @@ struct ExtensionSenderTests {
     }
 
     @Test func requestsNeedThePermission() {
-        let sender = ExtensionSender { _, _ in .init(status: 200, text: "") }
+        let sender = ExtensionSender { _ in .init(status: 200, text: "") }
         #expect(throws: ExtensionError.self) {
             try run(query: "Hi", permissions: ExtensionPermissions(), sender: sender)
         }
@@ -26,7 +26,7 @@ struct ExtensionSenderTests {
     }
 
     @Test(.timeLimit(.minutes(1))) func slowRequestsAreStopped() {
-        let sender = ExtensionSender { _, _ in
+        let sender = ExtensionSender { _ in
             try await Task.sleep(for: .seconds(600))
             return .init(status: 200, text: "")
         }
@@ -41,7 +41,7 @@ struct ExtensionSenderTests {
     }
 
     @Test func requestsGoOnlyToTheAddressOfTheSettingAndHaveTheSecret() async throws {
-        let sender = ExtensionSender.posting(
+        let sender = ExtensionSender.sending(
             with: [.webhook, .token],
             values: ["webhook": Self.address, "token": "s3cret"],
             session: StubProtocol.session { request in
@@ -52,11 +52,79 @@ struct ExtensionSenderTests {
                 return (422, ["X-Kind": "Echo"], "Hi!")
             }
         )
-        #expect(try await sender.send(Data("{}".utf8), "webhook")
+        #expect(try await sender.send(ExtensionRequest(settingID: "webhook", body: Data("{}".utf8)))
             == .init(status: 422, headers: ["x-kind": "Echo"], text: "Hi!"))
         for settingID in ["token", "other"] {
-            await #expect(throws: ExtensionError.self) { try await sender.send(Data("{}".utf8), settingID) }
+            await #expect(throws: ExtensionError.self) { try await sender.send(ExtensionRequest(settingID: settingID)) }
         }
+    }
+
+    @Test func scriptsChooseTheMethodPathAndQuery() throws {
+        let sender = ExtensionSender { request in
+            #expect(request == ExtensionRequest(
+                settingID: "api", method: .put, path: "items/7", query: ["limit": "5", "all": "true", "q": "a b"],
+                body: Data(#"{"done":true}"#.utf8)
+            ))
+            return .init(status: 200, text: "ok")
+        }
+        let items = try evaluate(
+            """
+            beacon.request("api", {
+              method: "PUT", path: "items/7", query: { limit: 5, all: true, q: "a b" }, body: { done: true },
+            }).text
+            """,
+            sender: sender
+        )
+        #expect(items.map(\.title) == ["ok"])
+
+        let plainSender = ExtensionSender { request in
+            #expect(request == ExtensionRequest(settingID: "api", method: .get))
+            return .init(status: 200, text: "plain")
+        }
+        #expect(try evaluate(#"beacon.request("api").text"#, sender: plainSender).map(\.title) == ["plain"])
+    }
+
+    @Test(arguments: [
+        #"beacon.request("api", { body: {} })"#,
+        #"beacon.request("api", { method: "CONNECT" })"#,
+        #"beacon.request("api", { query: { a: {} } })"#
+    ])
+    func invalidRequestsAreRefused(script: String) {
+        let sender = ExtensionSender { _ in .init(status: 200, text: "") }
+        #expect(throws: ExtensionError.self) { try evaluate(script, sender: sender) }
+    }
+
+    @Test func pathsStayBelowTheAddressOfTheSetting() throws {
+        func address(_ root: String, _ path: String, _ query: [String: String] = [:]) throws -> String {
+            try ExtensionAccess.address(URL(string: root)!, path: path, query: query).absoluteString
+        }
+        #expect(try address("https://example.com/hook?key=1", "") == "https://example.com/hook?key=1")
+        #expect(try address("https://example.com", "api/items") == "https://example.com/api/items")
+        #expect(try address("https://example.com/v2/", "items", ["pg[limit]": "1&a=b+c"])
+            == "https://example.com/v2/items?pg%5Blimit%5D=1%26a%3Db%2Bc")
+        #expect(try address("https://example.com/v2?key=1", "items", ["a": "b"])
+            == "https://example.com/v2/items?key=1&a=b")
+        #expect(try address("https://example.com/v2", "%2e%2e/a?b#c@d:1\\е")
+            == "https://example.com/v2/%252e%252e/a%3Fb%23c%40d%3A1%5C%D0%B5")
+        for path in ["/items", "//evil.example.org", "../admin", "items/../../admin", "items/.", "items/"] {
+            #expect(throws: ExtensionError.self) { try address("https://example.com/v2", path) }
+        }
+    }
+
+    @Test func secretsGoAfterTheirAuthenticationScheme() async throws {
+        let sender = ExtensionSender.sending(
+            with: [.webhook, .init(id: "token", title: "Token", type: .secret, header: "Authorization", scheme: "Token")],
+            values: ["webhook": Self.address, "token": "s3cret"],
+            session: StubProtocol.session { request in
+                #expect(request.httpMethod == "GET")
+                #expect(request.url?.absoluteString == Self.address + "/items")
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Token s3cret")
+                #expect(request.value(forHTTPHeaderField: "Content-Type") == nil)
+                return (200, [:], "")
+            }
+        )
+        let request = ExtensionRequest(settingID: "webhook", method: .get, path: "items")
+        #expect(try await sender.send(request).status == 200)
     }
 
     @Test func secretsStayWithTheirServerAfterARedirect() {
@@ -72,6 +140,20 @@ struct ExtensionSenderTests {
     }
 
     // MARK: - Helpers
+
+    private func evaluate(_ expression: String, sender: ExtensionSender) throws -> [ExtensionItem] {
+        try ExtensionRuntime.runCommand(
+            "run",
+            source: """
+                beacon.registerCommand("run", () => {
+                  const title = \(expression);
+                  return [{ title, action: { type: "close" } }];
+                });
+                """,
+            access: ExtensionAccess(permissions: ExtensionPermissions(send: true)),
+            sender: sender
+        )
+    }
 
     private func run(
         query: String,

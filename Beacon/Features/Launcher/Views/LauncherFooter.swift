@@ -105,6 +105,8 @@ struct LauncherFooter: View {
         case .open: "open"
         case .copy: "copy"
         case .paste: "paste"
+        case .run: "run"
+        case .close: "close"
         }
     }
 
