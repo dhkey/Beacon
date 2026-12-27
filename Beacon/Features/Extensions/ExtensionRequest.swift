@@ -14,6 +14,7 @@ nonisolated struct ExtensionRequest: Equatable, Sendable {
     var path = ""
     var query: [String: String] = [:]
     var body: Data?
+    var timeout: Double?
 }
 
 nonisolated extension ExtensionRequest {
@@ -21,6 +22,7 @@ nonisolated extension ExtensionRequest {
         var method: Method?
         var path: String?
         var query: [String: QueryValue]?
+        var timeout: Double?
     }
 
     private struct QueryValue: Decodable {
@@ -52,8 +54,12 @@ nonisolated extension ExtensionRequest {
             method: decoded.method ?? .get,
             path: decoded.path ?? "",
             query: (decoded.query ?? [:]).mapValues(\.text),
-            body: body
+            body: body,
+            timeout: decoded.timeout
         )
+        guard decoded.timeout.map({ $0 > 0 }) ?? true else {
+            throw ExtensionError.request("The timeout of a request must be more than 0 seconds.")
+        }
         guard body == nil || method != .get else {
             throw ExtensionError.request("A GET request cannot have a body.")
         }

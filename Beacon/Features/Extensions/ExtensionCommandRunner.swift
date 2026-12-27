@@ -4,6 +4,7 @@ import Foundation
 final class ExtensionCommandRunner {
     typealias Outcome = Result<[ExtensionItem], Error>
 
+    var onShow: ((ExtensionCommandSession, [ExtensionItem]) -> Void)?
     var onFinish: ((ExtensionCommandSession, Outcome) -> Void)?
 
     private let extensions: ExtensionManager
@@ -24,7 +25,9 @@ final class ExtensionCommandRunner {
 
     func run(_ session: ExtensionCommandSession) {
         Task {
-            let outcome = await outcome(of: .command(session.commandID, query: nil), in: session)
+            let outcome = await outcome(of: .command(session.commandID, query: nil), in: session) { items in
+                onShow?(session, items)
+            }
             onFinish?(session, outcome)
         }
     }
@@ -38,7 +41,10 @@ final class ExtensionCommandRunner {
         guard runningActions.insert(action).inserted else { return }
 
         Task {
-            let outcome = await outcome(of: .action(id, argument: argument), in: session)
+            let outcome = await outcome(of: .action(id, argument: argument), in: session) { items in
+                guard let awaitedAction, awaitedAction.action == action else { return }
+                onShow?(awaitedAction.session, items)
+            }
             runningActions.remove(action)
             guard let awaitedAction, awaitedAction.action == action else { return }
             self.awaitedAction = nil
@@ -53,7 +59,9 @@ final class ExtensionCommandRunner {
                 try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
             }
-            let outcome = await outcome(of: .command(session.commandID, query: query), in: session)
+            let outcome = await outcome(of: .command(session.commandID, query: query), in: session) { items in
+                onShow?(session, items)
+            }
             guard !Task.isCancelled else { return }
             onFinish?(session, outcome)
         }
@@ -66,18 +74,31 @@ final class ExtensionCommandRunner {
         }
     }
 
-    private func outcome(of call: ExtensionRuntime.Call, in session: ExtensionCommandSession) async -> Outcome {
+    /// Skips items that a script replaces before Beacon could show them, so it cannot flood the main actor.
+    private func outcome(
+        of call: ExtensionRuntime.Call,
+        in session: ExtensionCommandSession,
+        onShow: ([ExtensionItem]) -> Void
+    ) async -> Outcome {
         let installedExtension = session.installedExtension
         let values = extensions.settings.values(for: installedExtension)
         let textIDs = installedExtension.settings.filter { $0.type == .text }.map(\.id)
-        return await ExtensionRuntime.run(
-            call,
-            in: installedExtension,
-            services: ExtensionRuntime.Services(
-                sender: .sending(with: installedExtension.settings, values: values),
-                storage: extensions.storage(ofExtension: installedExtension.id),
-                textSettings: values.filter { textIDs.contains($0.key) }
-            )
+        let (shownItems, continuation) = AsyncStream.makeStream(
+            of: [ExtensionItem].self, bufferingPolicy: .bufferingNewest(1)
         )
+        let services = ExtensionRuntime.Services(
+            sender: .sending(with: installedExtension.settings, values: values),
+            storage: extensions.storage(ofExtension: installedExtension.id),
+            textSettings: values.filter { textIDs.contains($0.key) },
+            show: { continuation.yield($0) }
+        )
+        let run = Task {
+            defer { continuation.finish() }
+            return await ExtensionRuntime.run(call, in: installedExtension, services: services)
+        }
+        for await items in shownItems {
+            onShow(items)
+        }
+        return await run.value
     }
 }

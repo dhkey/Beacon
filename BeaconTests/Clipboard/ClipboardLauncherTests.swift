@@ -111,8 +111,9 @@ struct ClipboardLauncherTests {
         try await waitUntil { workspace.pasteCount == 1 }
         #expect(fixture.pasteboard.data(forType: .png) == png)
 
+        let changeCount = fixture.pasteboard.changeCount
         #expect(model.chooseOption(.copyClipboardEntry(try #require(fixture.history.entries.first))))
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitUntil { fixture.pasteboard.changeCount != changeCount }
         #expect(workspace.pasteCount == 1)
         #expect(model.chooseOption(.pasteClipboardEntry(try #require(fixture.history.entries.first))))
         try await waitUntil { workspace.pasteCount == 2 }

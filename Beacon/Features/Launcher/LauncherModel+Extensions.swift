@@ -105,6 +105,13 @@ extension LauncherModel {
         commandRunner.runLive(session, query: commandText)
     }
 
+    func show(_ items: [ExtensionItem], in runningSession: ExtensionCommandSession) {
+        guard var session = commandSession, session.id == runningSession.id else { return }
+        session.items = extensionResults.items(items, fromExtension: session.installedExtension.id)
+        updateCommandSession(session)
+        rebuildResults()
+    }
+
     func finish(_ session: ExtensionCommandSession, with outcome: ExtensionCommandRunner.Outcome) {
         // The person may have gone back or run another command in the meantime.
         guard commandSession?.id == session.id else { return }

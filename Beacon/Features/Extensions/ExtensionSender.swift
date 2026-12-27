@@ -1,12 +1,14 @@
 import Foundation
+import Synchronization
 
-/// Sends data for an extension to the addresses that the person entered in its settings.
+/// Sends data for an extension to the addresses in its settings.
 nonisolated struct ExtensionSender: Sendable {
     struct Response: Equatable, Sendable {
         let status: Int
         /// The names are lowercase.
         var headers: [String: String] = [:]
         let text: String
+        var milliseconds = 0.0
     }
 
     private static let maximumResponseSize = 1_000_000
@@ -79,25 +81,54 @@ nonisolated struct ExtensionSender: Sendable {
         return data
     }
 
-    /// Waits for the response, because scripts are synchronous. Never call it from the main actor or a task: the
-    /// request needs a free thread to finish.
-    func waitForResponse(to request: ExtensionRequest, seconds: Double) throws -> Response {
+    /// Sends the requests at the same time and waits until each has a response or an error, because scripts are
+    /// synchronous. Never call it from the main actor or a task: the requests need a free thread to finish.
+    func waitForResponses(to requests: [ExtensionRequest], seconds: Double) throws -> [Result<Response, Error>] {
         guard seconds > 0 else {
             throw ExtensionError.request("The request was not sent, because the ones before it took too long.")
         }
-        let outcome = Outcome()
-        let task = Task.detached(priority: .userInitiated) {
-            do {
-                outcome.finish(with: .success(try await send(request)))
-            } catch {
-                outcome.finish(with: .failure(error))
+        let results = Mutex<[Result<Response, Error>]>([])
+        let isFinished = DispatchSemaphore(value: 0)
+        Task.detached(priority: .userInitiated) {
+            let received = await responses(to: requests, seconds: seconds)
+            results.withLock { $0 = received }
+            isFinished.signal()
+        }
+        isFinished.wait()
+        return results.withLock { $0 }
+    }
+
+    private func responses(to requests: [ExtensionRequest], seconds: Double) async -> [Result<Response, Error>] {
+        await withTaskGroup(of: (Int, Result<Response, Error>).self) { group in
+            for (index, request) in requests.enumerated() {
+                group.addTask {
+                    do {
+                        let response = try await response(to: request, seconds: min(request.timeout ?? seconds, seconds))
+                        return (index, .success(response))
+                    } catch {
+                        return (index, .failure(error))
+                    }
+                }
             }
+            return await group.reduce(into: []) { $0.append($1) }.sorted { $0.0 < $1.0 }.map(\.1)
         }
-        guard let result = outcome.wait(seconds: seconds) else {
-            task.cancel()
-            throw ExtensionError.request("The answer took too long. The request may still have arrived.")
+    }
+
+    private func response(to request: ExtensionRequest, seconds: Double) async throws -> Response {
+        try await withThrowingTaskGroup(of: Response.self) { group in
+            defer { group.cancelAll() }
+            group.addTask {
+                let start = ContinuousClock.now
+                var response = try await send(request)
+                response.milliseconds = start.duration(to: .now) / .milliseconds(1)
+                return response
+            }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw ExtensionError.request("The answer took too long. The request may still have arrived.")
+            }
+            return try await group.next()!
         }
-        return try result.get()
     }
 
     /// Follows redirects only within the same server, so neither the data nor the secrets reach another one.
@@ -123,20 +154,6 @@ nonisolated struct ExtensionSender: Sendable {
             guard let scheme = url.scheme?.lowercased(), let host = url.host()?.lowercased() else { return nil }
             let port = url.port ?? (scheme == "https" ? 443 : 80)
             return [scheme, host, String(port)]
-        }
-    }
-
-    private final class Outcome: @unchecked Sendable {
-        private let semaphore = DispatchSemaphore(value: 0)
-        private var result: Result<Response, Error>?
-
-        func finish(with result: Result<Response, Error>) {
-            self.result = result
-            semaphore.signal()
-        }
-
-        func wait(seconds: Double) -> Result<Response, Error>? {
-            semaphore.wait(timeout: .now() + seconds) == .success ? result : nil
         }
     }
 }

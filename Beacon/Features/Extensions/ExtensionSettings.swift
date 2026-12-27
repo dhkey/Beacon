@@ -99,9 +99,15 @@ final class ExtensionSettings {
         try? key.handOver { try EncryptionKeyHandover.send($0, to: update) }
     }
 
+    func values(for installedExtension: InstalledExtension) -> [String: String] {
+        installedExtension.settings.reduce(into: savedValues(for: installedExtension)) { values, setting in
+            values[setting.id] = values[setting.id] ?? setting.default
+        }
+    }
+
     /// The saved values by setting. Leaves out values that were saved for another type: scripts read `text` settings,
     /// so an update could otherwise turn a secret into one and read it.
-    func values(for installedExtension: InstalledExtension) -> [String: String] {
+    func savedValues(for installedExtension: InstalledExtension) -> [String: String] {
         try? loadSecretsIfNeeded()
         let readable = values[installedExtension.id] ?? [:]
         let secrets = secrets[installedExtension.id] ?? [:]
@@ -186,7 +192,7 @@ final class ExtensionSettings {
     }
 
     /// The typed text without spaces around it, or `nil` if the setting cannot have it.
-    static func value(from text: String, for type: ExtensionManifest.Setting.Kind) -> String? {
+    nonisolated static func value(from text: String, for type: ExtensionManifest.Setting.Kind) -> String? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         switch type {
         case .url:

@@ -25,6 +25,7 @@ struct ExtensionPermissionsView: View {
                 applicationName(bundleIdentifier).map { ($0, bundleIdentifier) } ?? (bundleIdentifier, "")
             }
             section("links to", permissions.hosts) { ($0, "") }
+            section("server", permissions.servers) { ($0, "unless you enter another address") }
             section("sends", permissions.send ? [ExtensionPermissions.sendName] : []) {
                 ("\($0) to \(destinationList)", "")
             }
@@ -49,7 +50,8 @@ struct ExtensionPermissionsView: View {
     }
 
     private var destinationList: String {
-        destinations.isEmpty ? "the addresses you enter" : destinations.formatted(.list(type: .and))
+        let destinations = destinations.isEmpty ? permissions.servers : destinations
+        return destinations.isEmpty ? "the addresses you enter" : destinations.formatted(.list(type: .and))
     }
 
     private var confirmation: some View {

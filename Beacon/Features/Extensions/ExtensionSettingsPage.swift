@@ -101,7 +101,7 @@ struct ExtensionSettingsPage: View {
     }
 
     private func detail(of setting: ExtensionManifest.Setting) -> String {
-        guard let value = model.savedValue(of: setting.id) else {
+        guard let value = model.savedValue(of: setting.id) ?? setting.default else {
             return setting.description ?? (setting.isRequired ? "The extension needs it to work." : "Optional.")
         }
         return switch setting.type {

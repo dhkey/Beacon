@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Beacon
 
@@ -33,8 +34,9 @@ struct ExtensionRuntimeTests {
             """, access: access)) == [])
     }
 
+    @MainActor
     @Test(arguments: ["open-recent", "missing", "broken"])
-    func runtimeReleasesTheScriptAfterARun(commandID: String) {
+    func runtimeReleasesTheScriptAfterARun(commandID: String) async throws {
         let script = ExtensionScript.recentItems + """
             beacon.registerCommand("broken", () => { throw new Error("boom"); });
             """
@@ -48,7 +50,39 @@ struct ExtensionRuntimeTests {
             _ = try? ExtensionRuntime.runCommand(commandID, source: script, access: access, sender: sender)
         }
 
-        #expect(releasedWithScript == nil)
+        // JavaScriptCore can release the script on a thread of its own.
+        try await waitUntil { releasedWithScript == nil }
+    }
+
+    @Test func scriptsShowItemsBeforeTheyFinish() throws {
+        let shown = Mutex<[[String]]>([])
+        let items = try ExtensionRuntime.runCommand("count", source: """
+            beacon.registerCommand("count", () => {
+              const item = (title) => ({ title, action: { type: "close" } });
+              beacon.show([item("1")]);
+              beacon.show([item("1"), item("2")]);
+              return [item("3")];
+            });
+            """, access: access, show: { items in shown.withLock { $0.append(items.map(\.title)) } })
+
+        #expect(shown.withLock { $0 } == [["1"], ["1", "2"]])
+        #expect(items.map(\.title) == ["3"])
+    }
+
+    @Test func scriptsCannotShowItemsThatAreNotAllowed() {
+        let shown = Mutex(0)
+        for item in [
+            #"{ title: "Link", action: { type: "open", target: "https://other.com" } }"#,
+            #"{ title: "Seen", action: { type: "paste", text: "Hidden" } }"#,
+            #"{ title: "No action" }"#
+        ] {
+            #expect(throws: ExtensionError.self) {
+                try ExtensionRuntime.runCommand("show", source: """
+                    beacon.registerCommand("show", () => { beacon.show([\(item)]); return []; });
+                    """, access: access, show: { _ in shown.withLock { $0 += 1 } })
+            }
+        }
+        #expect(shown.withLock { $0 } == 0)
     }
 
     @Test func runtimeReadsFilesAndSQLiteDatabases() throws {
