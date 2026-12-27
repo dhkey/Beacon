@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Keeps the clipboard history encrypted, so that other programs, backups, and copies of the disk cannot read it.
@@ -21,14 +20,14 @@ actor ClipboardStore {
     nonisolated let directory: URL
     /// Earlier versions saved the history here without encryption.
     nonisolated let unencryptedURL: URL
-    private nonisolated let key: ClipboardKey
+    private nonisolated let key: EncryptionKey
     private let indexURL: URL
 
-    init(directory: URL, keychain: ClipboardKeychain) {
+    init(directory: URL, keychain: EncryptionKeychain) {
         self.directory = directory.appending(path: "ClipboardHistory", directoryHint: .isDirectory)
         unencryptedURL = directory.appending(path: "ClipboardHistory.json")
         indexURL = self.directory.appending(path: FileName.index)
-        key = ClipboardKey(idURL: self.directory.appending(path: FileName.key), keychain: keychain)
+        key = EncryptionKey(idURL: self.directory.appending(path: FileName.key), keychain: keychain)
     }
 
     nonisolated var hasSavedHistory: Bool {
@@ -36,7 +35,7 @@ actor ClipboardStore {
     }
 
     nonisolated func handOver(to update: Updater.VerifiedUpdate) {
-        try? key.handOver { try ClipboardKeyHandover.send($0, to: update) }
+        try? key.handOver { try EncryptionKeyHandover.send($0, to: update) }
     }
 
     /// Throws when the keychain is locked. The history stays as it is then.
@@ -120,18 +119,13 @@ actor ClipboardStore {
         directory.appending(path: id.uuidString)
     }
 
-    /// The name of the file is authenticated too, so one file cannot take the place of another.
     private func write(_ data: Data, to url: URL) throws {
         try makeDirectory()
-        let key = try key.load() ?? key.make()
-        let box = try AES.GCM.seal(data, using: key, authenticating: Data(url.lastPathComponent.utf8))
-        try box.combined?.write(to: url, options: .atomic)
+        try key.seal(data, forFileNamed: url.lastPathComponent).write(to: url, options: .atomic)
     }
 
     private func read(_ url: URL) -> Data? {
-        guard let key = try? key.load(), let data = try? Data(contentsOf: url),
-              let box = try? AES.GCM.SealedBox(combined: data) else { return nil }
-        return try? AES.GCM.open(box, using: key, authenticating: Data(url.lastPathComponent.utf8))
+        (try? Data(contentsOf: url)).flatMap { key.open($0, ofFileNamed: url.lastPathComponent) }
     }
 
     private func makeDirectory() throws {

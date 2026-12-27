@@ -24,15 +24,16 @@ The code is organized in vertical slices: everything a feature needs, from its l
 - `Beacon/Features/Launcher/`: `LauncherModel` (query, open page, selection, and running results, split by topic into `LauncherModel+….swift`), `LauncherSearch` (the results of each page), search ranking, favorites, the panel, and the launcher's views
 - `Beacon/Features/Applications/`: finding and indexing installed applications
 - `Beacon/Features/Calculator/`: arithmetic, currency conversion, and exchange rates
-- `Beacon/Features/Clipboard/`: recording texts and images, skipping private items, and saving the clipboard history encrypted (`ClipboardStore`) with a key from the keychain (`ClipboardKey`); after an update, the replaced version sends the key to the new one (`ClipboardKeyHandover`), because the keychain gives a key only to the version that added it. Tests must use `InMemoryClipboardKeychain`
+- `Beacon/Features/Clipboard/`: recording texts and images, skipping private items, and saving the clipboard history encrypted (`ClipboardStore`)
 - `Beacon/Features/Terminal/`: the person's shell on the launcher's terminal page: its process in a pseudo-terminal, the parser, the screen that its output changes, and the grid of cells in it (`TerminalParser`, `TerminalScreen`, `TerminalGrid`), the visible and selected lines (`TerminalViewport`), the view that turns events into input (`TerminalScreenView`), and what draws the lines (`TerminalRenderer`); also the commands that the person saved to run them from the launcher; extensions must never reach any of it
-- `Beacon/Features/Extensions/`: extension manifests, installing from `dhkey/beacon-extensions`, the JavaScriptCore runtime with its host API, and the permissions that limit what extensions read and open
+- `Beacon/Features/Extensions/`: extension manifests, installing from `dhkey/beacon-extensions`, the JavaScriptCore runtime with its host API, the permissions that limit what extensions read and open, and what the person entered for them, whose secret values are saved encrypted (`ExtensionSettings`)
 - `Beacon/Features/Shortcuts/`: the global shortcut, its registration, and its recorder
 - `Beacon/Features/Appearance/`: the theme and its picker
 - `Beacon/Features/Updates/`: checking GitHub Releases, verifying and installing updates, and relaunching
 - `Beacon/Features/LoginItem/`: opening Beacon at login, which macOS stores and the person can also change in System Settings
 - `Beacon/Features/Setup/`: the questions on the first launch; until they are answered, `AppDelegate` starts neither the clipboard history nor the update checks
 - `Beacon/Features/Settings/`: the settings window, its layout, and the sections that belong to no single feature
+- `Beacon/Shared/Encryption/`: the keys from the keychain that encrypt saved files (`EncryptionKey`), one for each feature; after an update, the replaced version sends the keys to the new one (`EncryptionKeyHandover`), because the keychain gives a key only to the version that added it. Never save secrets without encryption. Tests must use `InMemoryEncryptionKeychain`
 - `Beacon/Shared/`: the palette, font, and controls, `FloatingPanel`, which the launcher and the settings are shown in, `Workspace`, which wraps `NSWorkspace`, and `KeyCode` and other small helpers that several features use
 - `BeaconTests/`: unit tests using Swift Testing, in the same folders as the features; `Support/` has shared helpers
 - `BeaconUITests/`: UI test target

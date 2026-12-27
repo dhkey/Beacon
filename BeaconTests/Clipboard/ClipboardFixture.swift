@@ -11,7 +11,7 @@ struct ClipboardFixture {
     let history: ClipboardHistory
     let pasteboard = NSPasteboard.withUniqueName()
     let defaults: UserDefaults
-    let keychain = InMemoryClipboardKeychain()
+    let keychain = InMemoryEncryptionKeychain()
     let directory: URL
 
     init(named name: String = #function, file: String = #fileID, loads: Bool = true) async throws {

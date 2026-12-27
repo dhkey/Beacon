@@ -9,7 +9,7 @@ extension ClipboardHistory {
         self.init(
             store: ClipboardStore(
                 directory: FileManager.default.temporaryDirectory.appending(path: "BeaconTests-\(UUID().uuidString)"),
-                keychain: InMemoryClipboardKeychain()
+                keychain: InMemoryEncryptionKeychain()
             ),
             pasteboard: pasteboard,
             defaults: defaults

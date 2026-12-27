@@ -64,7 +64,7 @@ struct LiveCommandTests {
         #expect(settings.liveCommandTrigger == .pause)
         settings.activateSelectedControl()
         #expect(settings.liveCommandTrigger == .returnKey)
-        let saved = ExtensionSettings(directory: sandbox.settingsDirectory)
+        let saved = sandbox.makeSettings()
         #expect(saved.trigger(ofExtension: "test") == .returnKey)
 
         let model = makeLauncher(extensions: manager)

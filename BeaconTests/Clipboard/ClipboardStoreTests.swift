@@ -33,7 +33,7 @@ struct ClipboardStoreTests {
     @Test func changedOrSwappedFilesAreNotRead() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let store = ClipboardStore(directory: directory, keychain: InMemoryClipboardKeychain())
+        let store = ClipboardStore(directory: directory, keychain: InMemoryEncryptionKeychain())
         let ids = [UUID(), UUID()]
         try await store.saveImage(Data("one".utf8), id: ids[0])
         try await store.saveImage(Data("two".utf8), id: ids[1])

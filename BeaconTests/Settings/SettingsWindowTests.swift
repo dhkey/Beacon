@@ -157,7 +157,8 @@ struct SettingsWindowTests {
         let dependencies = AppDependencies(
             defaults: isolatedDefaults(named: name),
             clipboardDirectory: try temporaryDirectory(),
-            clipboardKeychain: InMemoryClipboardKeychain(),
+            keychain: InMemoryEncryptionKeychain(),
+            extensionSettingsDirectory: try temporaryDirectory(),
             loginService: LoginServiceStub()
         )
         let controller = SettingsWindowController { onClose in

@@ -105,7 +105,8 @@ struct ExtensionSettingsPage: View {
             return setting.description ?? (setting.isRequired ? "The extension needs it to work." : "Optional.")
         }
         return switch setting.type {
-        case .url: "Sends data to \(URL(string: value)?.host() ?? ""). Enter another address to replace it."
+        case .url:
+            "Sends data to \(setting.isSecret ? URL(string: value)?.host() ?? "" : value). Enter another address to replace it."
         case .secret: "Saved. Enter another one to replace it."
         case .text: "“\(value)”. Enter another one to replace it."
         }
@@ -118,7 +119,8 @@ struct ExtensionSettingsPage: View {
         )
         return Group {
             switch setting.type {
-            case .url: TextField("https://", text: text)
+            case .url where !setting.isSecret: TextField("https://", text: text)
+            case .url: SecureField("https://", text: text)
             case .secret: SecureField("", text: text)
             case .text: TextField("", text: text)
             }

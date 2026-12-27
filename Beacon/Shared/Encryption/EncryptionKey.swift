@@ -2,18 +2,19 @@ import CryptoKit
 import Foundation
 import Synchronization
 
-/// The key that encrypts the clipboard history. The file holds only the name under which the keychain has it.
-nonisolated final class ClipboardKey: Sendable {
+/// A key that encrypts files of Beacon, such as the clipboard history. Its own file holds only the name under which the
+/// keychain has it.
+nonisolated final class EncryptionKey: Sendable {
     private struct Saved {
         let id: String
         let key: SymmetricKey
     }
 
     private let idURL: URL
-    private let keychain: ClipboardKeychain
+    private let keychain: EncryptionKeychain
     private let saved = Mutex<Saved?>(nil)
 
-    init(idURL: URL, keychain: ClipboardKeychain) {
+    init(idURL: URL, keychain: EncryptionKeychain) {
         self.idURL = idURL
         self.keychain = keychain
     }
@@ -43,6 +44,18 @@ nonisolated final class ClipboardKey: Sendable {
             saved = Saved(id: id, key: key)
             return key
         }
+    }
+
+    /// Encrypts the data, with a new key if there is none. The name of the file is authenticated too, so one file cannot
+    /// take the place of another.
+    func seal(_ data: Data, forFileNamed name: String) throws -> Data {
+        let key = try load() ?? make()
+        return try AES.GCM.seal(data, using: key, authenticating: Data(name.utf8)).combined!
+    }
+
+    func open(_ data: Data, ofFileNamed name: String) -> Data? {
+        guard let key = try? load(), let box = try? AES.GCM.SealedBox(combined: data) else { return nil }
+        return try? AES.GCM.open(box, using: key, authenticating: Data(name.utf8))
     }
 
     func remove() {

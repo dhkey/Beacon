@@ -3,7 +3,7 @@ import Foundation
 import Synchronization
 
 /// For tests, which must not change the keychain of the person who runs them.
-nonisolated final class InMemoryClipboardKeychain: ClipboardKeychain {
+nonisolated final class InMemoryEncryptionKeychain: EncryptionKeychain {
     struct Locked: Error {}
 
     struct State {
