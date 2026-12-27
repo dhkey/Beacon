@@ -155,8 +155,10 @@ final class ExtensionSecurityTests {
         let path = try createDatabase(at: "\(Self.dataPath)/state.db")
 
         let sql = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) AS name FROM n"
-        let result = try query(path, sql, limits: ExtensionRuntime.Limits(seconds: 0.2))
-        #expect(result.contains("interrupted"))
+        let failure = #expect(throws: SQLiteReader.Failure.self) {
+            try SQLiteReader.query(SQLiteReader.Location(path), sql: sql, timeLimit: 0.2)
+        }
+        #expect(failure?.errorDescription == "interrupted")
     }
 
     @Test func resultsAndGlobalsAreLimited() throws {
@@ -205,14 +207,13 @@ final class ExtensionSecurityTests {
 
     private func evaluate(
         _ expression: String,
-        permissions: ExtensionPermissions = ExtensionPermissions(read: ["~/\(dataPath)"]),
-        limits: ExtensionRuntime.Limits = ExtensionRuntime.Limits()
+        permissions: ExtensionPermissions = ExtensionPermissions(read: ["~/\(dataPath)"])
     ) throws -> String {
         let items = try run("""
             let title;
             try { title = String(\(expression)); } catch (error) { title = error.message; }
             return [{ title, action: { type: "open", target: "/" } }];
-            """, permissions: permissions, limits: limits)
+            """, permissions: permissions)
         return try #require(items.first).title
     }
 
@@ -223,12 +224,8 @@ final class ExtensionSecurityTests {
         try evaluate("beacon.readFile(`\(path)`)", permissions: permissions)
     }
 
-    private func query(
-        _ location: String,
-        _ sql: String,
-        limits: ExtensionRuntime.Limits = ExtensionRuntime.Limits()
-    ) throws -> String {
-        try evaluate("beacon.querySQLite(`\(location)`, `\(sql)`)[0].name", limits: limits)
+    private func query(_ location: String, _ sql: String) throws -> String {
+        try evaluate("beacon.querySQLite(`\(location)`, `\(sql)`)[0].name")
     }
 
     private func encoded(_ path: String) -> String {
