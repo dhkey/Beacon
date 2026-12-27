@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Beacon
 
@@ -32,9 +33,8 @@ struct ExtensionSettingsTests {
         let installedExtension = try #require(manager.installedExtension(withID: "test"))
         try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
 
-        let directory = sandbox.settingsDirectory
-        #expect(ExtensionSettings(directory: directory).values(for: installedExtension) == ["webhook": Self.address])
-        let file = directory.appending(path: "test.json")
+        #expect(sandbox.makeSettings().values(for: installedExtension) == ["webhook": Self.address])
+        let file = sandbox.settingsDirectory.appending(path: "test.encrypted")
         let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
         #expect(attributes[.posixPermissions] as? Int == 0o600)
 
@@ -54,16 +54,80 @@ struct ExtensionSettingsTests {
     }
 
     @Test func valuesOfOlderVersionsStayAddressesAndSecrets() throws {
-        try FileManager.default.createDirectory(at: sandbox.settingsDirectory, withIntermediateDirectories: true)
         let saved = ["webhook": Self.address, "token": "s3cret"]
-        try JSONEncoder().encode(saved).write(to: sandbox.settingsDirectory.appending(path: "test.json"))
+        try writeUnencrypted(saved)
 
-        let settings = ExtensionSettings(directory: sandbox.settingsDirectory)
+        let settings = sandbox.makeSettings()
         func values(_ declared: [ExtensionManifest.Setting]) -> [String: String] {
             settings.values(for: InstalledExtension(manifest: .live(settings: declared), directory: sandbox.root))
         }
         #expect(values([.webhook, .token]) == saved)
         #expect(values(Self.readableSettings).isEmpty)
+    }
+
+    @Test func filesHoldNothingReadable() throws {
+        let manager = try sandbox.installedManager(.live(settings: [.webhook, .token]))
+        try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
+        try manager.settings.setValue("s3cret", of: .token, ofExtension: "test")
+        try expectNothingReadable()
+
+        let otherBeacon = ExtensionSettings(
+            directory: sandbox.settingsDirectory, keychain: InMemoryEncryptionKeychain()
+        )
+        #expect(otherBeacon.values(for: try #require(manager.installedExtension(withID: "test"))).isEmpty)
+    }
+
+    @Test func unencryptedValuesOfOlderVersionsAreEncryptedAndDeleted() throws {
+        let saved = ["webhook": Self.address, "token": "s3cret"]
+        try writeUnencrypted(saved)
+        let manager = try sandbox.installedManager(.live(settings: [.webhook, .token]))
+        let installedExtension = try #require(manager.installedExtension(withID: "test"))
+        #expect(manager.settings.values(for: installedExtension) == saved)
+        try expectNothingReadable()
+        #expect(sandbox.makeSettings().values(for: installedExtension) == saved)
+    }
+
+    @Test func valuesSurviveALockedKeychain() throws {
+        let saved = ["webhook": Self.address, "token": "s3cret"]
+        try writeUnencrypted(saved)
+        let installedExtension = InstalledExtension(
+            manifest: .live(settings: [.webhook, .token]), directory: sandbox.root
+        )
+        setLocked(true)
+        #expect(sandbox.makeSettings().values(for: installedExtension) == saved)
+        setLocked(false)
+        #expect(sandbox.makeSettings().values(for: installedExtension) == saved)
+
+        setLocked(true)
+        let settings = sandbox.makeSettings()
+        #expect(settings.values(for: installedExtension).isEmpty)
+        #expect(throws: InMemoryEncryptionKeychain.Locked.self) {
+            try settings.setValue("other", of: .token, ofExtension: "test")
+        }
+        setLocked(false)
+        #expect(settings.values(for: installedExtension) == saved)
+    }
+
+    private func setLocked(_ isLocked: Bool) {
+        sandbox.keychain.state.withLock { $0.isLocked = isLocked }
+    }
+
+    private func writeUnencrypted(_ values: [String: String]) throws {
+        try FileManager.default.createDirectory(at: sandbox.settingsDirectory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(values).write(to: sandbox.settingsDirectory.appending(path: "test.json"))
+    }
+
+    private func expectNothingReadable() throws {
+        let files = try FileManager.default.contentsOfDirectory(
+            at: sandbox.settingsDirectory, includingPropertiesForKeys: nil
+        )
+        #expect(Set(files.map(\.lastPathComponent)) == ["Key", "test.encrypted"])
+        for file in files {
+            let data = try Data(contentsOf: file)
+            for text in ["webhook", "hook.example.com", "token", "s3cret"] {
+                #expect(!data.contains(Data(text.utf8)))
+            }
+        }
     }
 
     private static let readableSettings = [

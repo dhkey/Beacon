@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-nonisolated protocol ClipboardKeychain: Sendable {
+nonisolated protocol EncryptionKeychain: Sendable {
     /// Returns `nil` when there is no such key, or when it belongs to a Beacon with another signature.
     func key(withID id: String) throws -> Data?
     func add(_ key: Data, withID id: String) throws
@@ -9,7 +9,7 @@ nonisolated protocol ClipboardKeychain: Sendable {
 }
 
 /// macOS gives a key only to the application that added it. Every version of Beacon counts as another application.
-nonisolated struct SystemClipboardKeychain: ClipboardKeychain {
+nonisolated struct SystemEncryptionKeychain: EncryptionKeychain {
     struct Failure: Error {
         let status: OSStatus
     }
@@ -33,7 +33,7 @@ nonisolated struct SystemClipboardKeychain: ClipboardKeychain {
         try requireUnlockedKeychain()
         var item = query(forID: id)
         item[kSecValueData] = key
-        item[kSecAttrLabel] = "Beacon Clipboard History"
+        item[kSecAttrLabel] = "Beacon Encryption Key"
         try check(SecItemAdd(item as CFDictionary, nil))
     }
 
@@ -46,7 +46,8 @@ nonisolated struct SystemClipboardKeychain: ClipboardKeychain {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: id]
     }
 
-    /// A locked keychain fails with the same error as a key of another application, which would delete the history.
+    /// A locked keychain fails with the same error as a key of another application, which would delete the clipboard
+    /// history.
     private func requireUnlockedKeychain() throws {
         SecKeychainSetUserInteractionAllowed(false)
         var status: SecKeychainStatus = 0

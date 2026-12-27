@@ -56,16 +56,15 @@ final class ExtensionManager {
     private let session: URLSession
 
     init(
-        directory: URL = ExtensionManager.defaultDirectory,
+        directory: URL,
+        settings: ExtensionSettings,
         repositoryURL: URL = ExtensionManager.repositoryURL,
         session: URLSession = .shared
     ) {
         self.directory = directory
+        self.settings = settings
         // Next to the extensions, because an update replaces the folder of its extension.
         let parent = directory.deletingLastPathComponent()
-        settings = ExtensionSettings(
-            directory: parent.appending(path: "ExtensionSettings", directoryHint: .isDirectory)
-        )
         dataDirectory = parent.appending(path: "ExtensionData", directoryHint: .isDirectory)
         self.repositoryURL = repositoryURL
         self.session = session

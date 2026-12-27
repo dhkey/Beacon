@@ -139,7 +139,7 @@ Some commands work with the text you type instead of searching it. The search fi
 
 Results can also run something, such as a request to a service of yours, and show what came of it; press `Esc` to go back to the list.
 
-An extension that works with a service of yours, such as a webhook, has its own page under **Extensions** in Beacon Settings, where you enter the address and, if the service needs one, a token. Beacon keeps them in a file that only your account can read and does not show them again. The page opens by itself the first time you run the extension's command. Uninstalling the extension deletes what you entered and what the extension saved.
+An extension that works with a service of yours, such as a webhook, has its own page under **Extensions** in Beacon Settings, where you enter the address and, if the service needs one, a token. Beacon encrypts them with a key in your macOS keychain, which macOS gives only to Beacon, and does not show addresses and tokens again. An update that Beacon installs itself keeps them; after you install another version by hand, enter them again. The page opens by itself the first time you run the extension's command. Uninstalling the extension deletes what you entered and what the extension saved.
 
 Extensions are JavaScript files that Beacon runs without network access, except to exchange data with the addresses you enter in their settings. Each one lists the files it reads, the applications it opens items in, the sites it links to, and whether it sends data to those addresses or may also read, change, and delete data there; Beacon shows that list and waits for you to allow it before it installs an extension or an update that asks for more, and refuses everything else. Extensions can never ask for the data of browsers, password managers, or messengers, open items in a terminal, or run applications and scripts. Beacon installs only files that match the checksums in the extension catalog.
 
@@ -237,7 +237,7 @@ Beacon/
 │   ├── LoginItem/      # Opening Beacon at login
 │   ├── Setup/          # Questions on the first launch
 │   └── Settings/       # Settings window
-└── Shared/             # Colors, fonts, controls, and system access
+└── Shared/             # Colors, fonts, controls, encryption, and system access
 ```
 
 Each feature folder holds its logic together with its launcher results and settings. See [AGENTS.md](AGENTS.md) for how the parts work together.

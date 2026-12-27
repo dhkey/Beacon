@@ -14,7 +14,8 @@ struct AppDependencies {
     let setup: SetupModel
     let launcher: LauncherModel
 
-    nonisolated static var clipboardKeychainService: String {
+    /// Named after the clipboard history, whose key was the first one in the keychain.
+    nonisolated static var keychainService: String {
 #if DEBUG
         "com.dhkey.Beacon.ClipboardHistory.Debug"
 #else
@@ -25,20 +26,25 @@ struct AppDependencies {
     init(
         defaults: UserDefaults = .standard,
         clipboardDirectory: URL = ClipboardStore.defaultDirectory,
-        clipboardKeychain: ClipboardKeychain = SystemClipboardKeychain(service: clipboardKeychainService),
+        keychain: EncryptionKeychain = SystemEncryptionKeychain(service: keychainService),
         extensionsDirectory: URL = ExtensionManager.defaultDirectory,
+        extensionSettingsDirectory: URL = ExtensionSettings.defaultDirectory,
         loginService: LoginService = SMAppService.mainApp
     ) {
         let workspace = SystemWorkspace()
         appearance = AppearanceSettings(defaults: defaults)
         shortcuts = ShortcutSettings(defaults: defaults)
         applications = ApplicationIndex()
-        let clipboardStore = ClipboardStore(directory: clipboardDirectory, keychain: clipboardKeychain)
+        let clipboardStore = ClipboardStore(directory: clipboardDirectory, keychain: keychain)
         clipboardHistory = ClipboardHistory(store: clipboardStore, defaults: defaults)
         terminal = TerminalSession()
-        extensions = ExtensionManager(directory: extensionsDirectory)
+        let extensionSettings = ExtensionSettings(directory: extensionSettingsDirectory, keychain: keychain)
+        extensions = ExtensionManager(directory: extensionsDirectory, settings: extensionSettings)
         updater = Updater(defaults: defaults)
-        updater.onDidInstallUpdate = clipboardStore.handOver(to:)
+        updater.onDidInstallUpdate = { update in
+            clipboardStore.handOver(to: update)
+            extensionSettings.handOver(to: update)
+        }
         loginItem = LoginItem(service: loginService)
         setup = SetupModel(
             clipboardHistory: clipboardHistory,
@@ -90,10 +96,11 @@ extension AppDependencies {
         return AppDependencies(
             defaults: defaults,
             clipboardDirectory: temporaryDirectory,
-            clipboardKeychain: InMemoryClipboardKeychain(),
+            keychain: InMemoryEncryptionKeychain(),
             extensionsDirectory: environment["BEACON_UI_TEST_EXTENSIONS_DIRECTORY"]
                 .map { URL(filePath: $0, directoryHint: .isDirectory) }
                 ?? temporaryDirectory.appending(path: "Extensions", directoryHint: .isDirectory),
+            extensionSettingsDirectory: temporaryDirectory.appending(path: "ExtensionSettings", directoryHint: .isDirectory),
             loginService: InMemoryLoginService()
         )
     }

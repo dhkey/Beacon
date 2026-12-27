@@ -3,12 +3,13 @@ import Security
 
 /// The keychain gives a key only to the version of Beacon that added it, so after an update the new version has to add
 /// the key itself. The version that it replaced starts it once for that and sends the key through a pipe.
-nonisolated enum ClipboardKeyHandover {
+nonisolated enum EncryptionKeyHandover {
     enum Failure: Error {
         case unexpectedApplication
         case notAdded
     }
 
+    /// Older versions of Beacon start this one with it.
     private static let argument = "--add-clipboard-key"
     private static let keyLength = 32
     private static let timeLimit: TimeInterval = 5
@@ -40,7 +41,7 @@ nonisolated enum ClipboardKeyHandover {
         return id.uuidString
     }
 
-    static func receiveIfRequested(keychain: ClipboardKeychain) -> Bool {
+    static func receiveIfRequested(keychain: EncryptionKeychain) -> Bool {
         guard CommandLine.arguments.dropFirst().first == argument else { return false }
         let id = UUID().uuidString
         if let key = try? FileHandle.standardInput.readToEnd(), key.count == keyLength,

@@ -6,6 +6,7 @@ import Foundation
 /// together with it.
 final class ExtensionSandbox: Sendable {
     let root: URL
+    let keychain = InMemoryEncryptionKeychain()
     private let repositoryURL: URL
     private let installedDirectory: URL
 
@@ -23,7 +24,13 @@ final class ExtensionSandbox: Sendable {
 
     @MainActor
     func makeManager() -> ExtensionManager {
-        ExtensionManager(directory: installedDirectory, repositoryURL: repositoryURL)
+        ExtensionManager(directory: installedDirectory, settings: makeSettings(), repositoryURL: repositoryURL)
+    }
+
+    /// The settings as Beacon reads them when it starts.
+    @MainActor
+    func makeSettings() -> ExtensionSettings {
+        ExtensionSettings(directory: settingsDirectory, keychain: keychain)
     }
 
     @MainActor

@@ -3,8 +3,8 @@ import SwiftUI
 @main
 enum Main {
     static func main() {
-        let keychain = SystemClipboardKeychain(service: AppDependencies.clipboardKeychainService)
-        guard !ClipboardKeyHandover.receiveIfRequested(keychain: keychain) else { return }
+        let keychain = SystemEncryptionKeychain(service: AppDependencies.keychainService)
+        guard !EncryptionKeyHandover.receiveIfRequested(keychain: keychain) else { return }
         BeaconApp.main()
     }
 }

@@ -17,7 +17,7 @@ enum LiveCommandTrigger: String, CaseIterable, Identifiable {
 }
 
 /// Remembers what the person entered in the settings of each extension. The addresses and secrets work like
-/// passwords, so only the person's own account can read the files.
+/// passwords, so the files are encrypted with a key that the keychain gives only to Beacon.
 @MainActor
 @Observable
 final class ExtensionSettings {
@@ -27,22 +27,67 @@ final class ExtensionSettings {
     /// The key of the type that a setting had when its value was saved. Has a space for the same reason.
     private static func typeID(of settingID: String) -> String { "type \(settingID)" }
 
-    private var values: [String: [String: String]] = [:]
-    private let directory: URL
+    private enum FileExtension {
+        static let encrypted = "encrypted"
+        /// Beacon 1.16 and earlier saved the values here without encryption.
+        static let unencrypted = "json"
+    }
 
-    init(directory: URL) {
+    /// A debug build is another application to the keychain, so it could not read the files of the released Beacon.
+    nonisolated static var defaultDirectory: URL {
+#if DEBUG
+        URL.applicationSupportDirectory.appending(path: "Beacon/Debug/ExtensionSettings", directoryHint: .isDirectory)
+#else
+        URL.applicationSupportDirectory.appending(path: "Beacon/ExtensionSettings", directoryHint: .isDirectory)
+#endif
+    }
+
+    private var values: [String: [String: String]] = [:]
+    @ObservationIgnored private var isLoaded = false
+    private let directory: URL
+    private let key: EncryptionKey
+
+    init(directory: URL, keychain: EncryptionKeychain) {
         self.directory = directory
+        key = EncryptionKey(idURL: directory.appending(path: "Key"), keychain: keychain)
+        try? loadIfNeeded()
+    }
+
+    /// Throws while the keychain is locked. The files stay as they are then.
+    private func loadIfNeeded() throws {
+        guard !isLoaded else { return }
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension == "json" {
+        let encryptedFiles = files.filter { $0.pathExtension == FileExtension.encrypted }
+        if !encryptedFiles.isEmpty {
+            _ = try key.load()
+        }
+        isLoaded = true
+        for file in encryptedFiles {
             guard let data = try? Data(contentsOf: file),
-                  let saved = try? JSONDecoder().decode([String: String].self, from: data) else { continue }
+                  let saved = key.open(data, ofFileNamed: file.lastPathComponent).flatMap(Self.decode) else { continue }
             values[file.deletingPathExtension().lastPathComponent] = saved
         }
+        for file in files where file.pathExtension == FileExtension.unencrypted {
+            guard let saved = (try? Data(contentsOf: file)).flatMap(Self.decode) else { continue }
+            let extensionID = file.deletingPathExtension().lastPathComponent
+            values[extensionID] = saved
+            try? write(saved, ofExtension: extensionID)
+        }
+    }
+
+    private static func decode(_ data: Data) -> [String: String]? {
+        try? JSONDecoder().decode([String: String].self, from: data)
+    }
+
+    func handOver(to update: Updater.VerifiedUpdate) {
+        try? loadIfNeeded()
+        try? key.handOver { try EncryptionKeyHandover.send($0, to: update) }
     }
 
     /// The saved values by setting. Leaves out values that were saved for another type: scripts read `text` settings,
     /// so an update could otherwise turn a secret into one and read it.
     func values(for installedExtension: InstalledExtension) -> [String: String] {
+        try? loadIfNeeded()
         let saved = values[installedExtension.id] ?? [:]
         return installedExtension.settings.reduce(into: [:]) { values, setting in
             guard let value = saved[setting.id],
@@ -81,28 +126,35 @@ final class ExtensionSettings {
     }
 
     private func save(_ changes: [String: String?], ofExtension extensionID: String) throws {
+        try loadIfNeeded()
         var saved = values[extensionID] ?? [:]
         for (key, value) in changes {
             saved[key] = value
         }
+        try write(saved, ofExtension: extensionID)
+        values[extensionID] = saved
+    }
 
+    private func write(_ saved: [String: String], ofExtension extensionID: String) throws {
         let fileManager = FileManager.default
         try fileManager.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
         )
-        let file = file(ofExtension: extensionID)
-        try JSONEncoder().encode(saved).write(to: file, options: .atomic)
+        let file = file(ofExtension: extensionID, FileExtension.encrypted)
+        try key.seal(JSONEncoder().encode(saved), forFileNamed: file.lastPathComponent).write(to: file, options: .atomic)
         try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-        values[extensionID] = saved
+        try? fileManager.removeItem(at: self.file(ofExtension: extensionID, FileExtension.unencrypted))
     }
 
     func removeAll(ofExtension extensionID: String) {
-        try? FileManager.default.removeItem(at: file(ofExtension: extensionID))
+        for fileExtension in [FileExtension.encrypted, FileExtension.unencrypted] {
+            try? FileManager.default.removeItem(at: file(ofExtension: extensionID, fileExtension))
+        }
         values[extensionID] = nil
     }
 
-    private func file(ofExtension extensionID: String) -> URL {
-        directory.appending(path: "\(extensionID).json")
+    private func file(ofExtension extensionID: String, _ fileExtension: String) -> URL {
+        directory.appending(path: "\(extensionID).\(fileExtension)")
     }
 
     /// The typed text without spaces around it, or `nil` if the setting cannot have it.

@@ -175,8 +175,9 @@ struct SetupModelTests {
             AppDependencies(
                 defaults: defaults,
                 clipboardDirectory: directory,
-                clipboardKeychain: InMemoryClipboardKeychain(),
+                keychain: InMemoryEncryptionKeychain(),
                 extensionsDirectory: directory.appending(path: "Extensions", directoryHint: .isDirectory),
+                extensionSettingsDirectory: directory.appending(path: "ExtensionSettings", directoryHint: .isDirectory),
                 loginService: loginService
             )
         }
