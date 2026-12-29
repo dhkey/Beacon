@@ -91,6 +91,18 @@ xcodebuild test \
 
 For UI changes, also launch the app and manually verify the affected flow when the environment permits it.
 
+## Subagents
+
+The agents in `.claude/agents/` are for Claude Code. This section is for the main agent; a subagent does its own task and starts no others.
+
+For a change to Swift code, unless it is trivial or the person asks otherwise:
+
+1. Give `beacon-coder` the task, with the expected behavior and the relevant files.
+2. When it is done, run `beacon-reviewer` and `beacon-leak-checker` in parallel on the result, and tell them what the change is meant to do.
+3. Send the findings that hold up to `beacon-coder`, then have the agents that reported them check the fixes. Stop after two rounds and report what is still open.
+
+Do not run them for questions, documentation, or configuration. Never let two agents edit the same worktree at once.
+
 ## Before handing off
 
 - Review `git diff` and ensure only intended files changed.
