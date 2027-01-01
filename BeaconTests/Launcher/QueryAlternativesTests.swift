@@ -58,4 +58,14 @@ struct QueryAlternativesTests {
     @Test func readingsThatBecomeTooShortAreDropped() {
         #expect(QueryAlternatives.alternatives(for: "ььь") == ["mmm"])
     }
+
+    @Test(arguments: [("чат", 1), ("дом", 1), ("аня", 0), ("ая", 0), ("[hjv", 1), ("pev", 0), ("123", 0), ("  xf ", 0)])
+    func onlyReadingsWithEnoughConsonantsHavePhoneticKeys(query: String, count: Int) {
+        #expect(QueryAlternatives.phoneticKeys(for: query).count == count)
+    }
+
+    @Test func latinQueryHasThePhoneticKeysOfItsCyrillicReadingsOnly() {
+        #expect(QueryAlternatives.phoneticKeys(for: "lbcrjhl") == QueryAlternatives.phoneticKeys(for: "дискорд"))
+        #expect(!QueryAlternatives.phoneticKeys(for: "diskord").contains(PhoneticKey(words: ["diskord".utf8])))
+    }
 }

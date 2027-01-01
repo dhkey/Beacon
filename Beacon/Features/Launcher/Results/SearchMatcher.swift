@@ -4,6 +4,7 @@ nonisolated struct SearchMatch: Comparable {
     /// From the worst to the best.
     enum Kind: Int {
         case scatteredLetters
+        case phonetic
         case alternative
         case words
         case substring
@@ -39,6 +40,7 @@ nonisolated enum SearchMatcher {
     static func match(
         query: String,
         alternatives: [String] = [],
+        phoneticKeys: [PhoneticKey] = [],
         title: String,
         subtitle: String = ""
     ) -> SearchMatch? {
@@ -46,12 +48,10 @@ nonisolated enum SearchMatcher {
         let directMatch = directMatch(query: query, title: title, subtitle: subtitle)
         if let directMatch, directMatch.kind != .scatteredLetters { return directMatch }
 
-        return
-            alternatives
-            .compactMap { leadingMatch(query: $0, title: title) }
-            .max()
-            .map { SearchMatch(kind: .alternative, alternativeKind: $0.kind, closeness: $0.closeness) }
-            ?? directMatch
+        if let match = alternatives.compactMap({ leadingMatch(query: $0, title: title) }).max() {
+            return SearchMatch(kind: .alternative, alternativeKind: match.kind, closeness: match.closeness)
+        }
+        return phoneticMatch(queryKeys: phoneticKeys, title: title) ?? directMatch
     }
 
     private static func directMatch(query: String, title: SearchableTitle, subtitle: String) -> SearchMatch? {
@@ -81,6 +81,22 @@ nonisolated enum SearchMatcher {
             .map { SearchMatch(kind: .wordStart, closeness: -$0) }
     }
 
+    private static func phoneticMatch(queryKeys: [PhoneticKey], title: SearchableTitle) -> SearchMatch? {
+        guard !queryKeys.isEmpty else { return nil }
+        let titleKey = title.phoneticKey
+        return queryKeys.compactMap { queryKey in
+            if titleKey.sounds == queryKey.sounds {
+                return SearchMatch(kind: .phonetic, alternativeKind: .exact)
+            }
+            if titleKey.hasPrefix(queryKey) {
+                return SearchMatch(kind: .phonetic, alternativeKind: .prefix, closeness: -titleKey.sounds.count)
+            }
+            return titleKey.firstWord(startingWith: queryKey)
+                .map { SearchMatch(kind: .phonetic, alternativeKind: .wordStart, closeness: -$0) }
+        }
+        .max()
+    }
+
     private static func scatteredLettersCloseness(of query: String, in title: String) -> Int? {
         var queryIndex = query.startIndex
         var closeness = 0
@@ -97,7 +113,6 @@ nonisolated enum SearchMatcher {
     }
 }
 
-/// Folding a title is slow, so it is done once for the query and all its alternatives.
 private nonisolated struct SearchableTitle {
     let normalized: String
     let initials: String
@@ -108,6 +123,12 @@ private nonisolated struct SearchableTitle {
         normalized = SearchMatcher.normalized(title)
         initials = SearchMatcher.normalized(String(wordStarts.map { title[$0] }))
         textsFromWordStarts = wordStarts.map { SearchMatcher.normalized(String(title[$0...])) }
+    }
+
+    var phoneticKey: PhoneticKey {
+        let followingTexts = textsFromWordStarts.dropFirst() + [""]
+        return PhoneticKey(
+            words: zip(textsFromWordStarts, followingTexts).map { $0.utf8.dropLast($1.utf8.count) })
     }
 
     private static func wordStarts(in title: String) -> [String.Index] {
@@ -145,10 +166,12 @@ extension SearchMatcher {
     @MainActor private static func matches(in results: [LauncherResult], for query: String) -> [RankedResult] {
         let normalizedQuery = normalized(query)
         let alternatives = QueryAlternatives.alternatives(for: query)
+        let phoneticKeys = QueryAlternatives.phoneticKeys(for: query)
         return results.enumerated().compactMap { index, result in
             match(
                 query: normalizedQuery,
                 alternatives: alternatives,
+                phoneticKeys: phoneticKeys,
                 title: result.title,
                 subtitle: result.searchableSubtitle
             )
