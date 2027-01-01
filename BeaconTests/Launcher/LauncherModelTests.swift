@@ -132,6 +132,30 @@ struct LauncherModelTests {
         #expect(model.selectedIndex == model.results.count - 1)
     }
 
+    @Test func movingDownFromTheSettingsButtonSelectsTheFirstResult() {
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function))
+        model.query = "a"
+        #expect(model.results.count > 1)
+        model.moveSelection(by: model.results.count)
+        #expect(model.isSettingsButtonSelected)
+
+        model.moveSelection(by: 1, wraps: false)
+        #expect(model.isSettingsButtonSelected)
+
+        model.moveSelection(by: 1)
+        #expect(!model.isSettingsButtonSelected)
+        #expect(model.selectedIndex == 0)
+    }
+
+    @Test func movingDownWithoutResultsKeepsTheSettingsButtonSelected() {
+        let model = LauncherModel(defaults: defaults(named: #function, favoriteIDs: []))
+        #expect(model.results.isEmpty)
+
+        model.moveSelection(by: 1)
+        model.moveSelection(by: 1)
+        #expect(model.isSettingsButtonSelected)
+    }
+
     @Test func movingUpWithoutResultsSelectsTheSettingsButton() {
         let defaults = defaults(named: #function, favoriteIDs: [])
         let model = LauncherModel(defaults: defaults)
