@@ -102,7 +102,8 @@ final class ExtensionManager {
 
     func isUpdateAvailable(for id: String) -> Bool {
         guard let installedVersion = installedExtension(withID: id)?.manifest.version,
-              let catalogVersion = catalogEntry(withID: id)?.version else { return false }
+            let catalogVersion = catalogEntry(withID: id)?.version
+        else { return false }
         return catalogVersion.isNewerVersion(than: installedVersion)
     }
 
@@ -125,16 +126,18 @@ final class ExtensionManager {
     }
 
     func loadInstalledExtensions() {
-        let folders = (try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        )) ?? []
+        let folders =
+            (try? FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            )) ?? []
         installed = folders.compactMap { folder in
             guard let data = try? Data(contentsOf: folder.appending(path: Self.manifestFileName)),
-                  let manifest = try? JSONDecoder().decode(ExtensionManifest.self, from: data),
-                  (try? manifest.validate()) != nil,
-                  manifest.id == folder.lastPathComponent else { return nil }
+                let manifest = try? JSONDecoder().decode(ExtensionManifest.self, from: data),
+                (try? manifest.validate()) != nil,
+                manifest.id == folder.lastPathComponent
+            else { return nil }
             return InstalledExtension(manifest: manifest, directory: folder)
         }
         .sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }

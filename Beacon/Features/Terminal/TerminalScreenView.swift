@@ -149,9 +149,11 @@ final class TerminalScreenNSView: NSView {
             viewport.scroll(by: -lineCount)
             return
         }
-        guard let key = TerminalKeys.input(
-            for: lineCount > 0 ? .upArrow : .downArrow, usesApplicationCursorKeys: screen.usesApplicationCursorKeys
-        ) else { return }
+        guard
+            let key = TerminalKeys.input(
+                for: lineCount > 0 ? .upArrow : .downArrow, usesApplicationCursorKeys: screen.usesApplicationCursorKeys
+            )
+        else { return }
         send(String(repeating: key, count: abs(lineCount)))
     }
 
@@ -220,7 +222,8 @@ extension TerminalScreenNSView: NSTextInputClient {
     }
 
     func markedRange() -> NSRange {
-        markedText.isEmpty ? NSRange(location: NSNotFound, length: 0) : NSRange(location: 0, length: markedText.utf16.count)
+        markedText.isEmpty
+            ? NSRange(location: NSNotFound, length: 0) : NSRange(location: 0, length: markedText.utf16.count)
     }
 
     func selectedRange() -> NSRange {

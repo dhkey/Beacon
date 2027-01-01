@@ -19,8 +19,9 @@ enum FocusedField {
         Task {
             try? await Task.sleep(for: focusDelay)
             guard let application = NSWorkspace.shared.frontmostApplication,
-                  application.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-                  mightAcceptText(focusedElementOf: application) else { return }
+                application.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+                mightAcceptText(focusedElementOf: application)
+            else { return }
             pressPaste()
         }
     }
@@ -36,7 +37,8 @@ enum FocusedField {
         let element = AXUIElementCreateApplication(application.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.5)
         guard let focused = attribute(kAXFocusedUIElementAttribute, of: element),
-              CFGetTypeID(focused) == AXUIElementGetTypeID() else { return true }
+            CFGetTypeID(focused) == AXUIElementGetTypeID()
+        else { return true }
 
         let focusedElement = focused as! AXUIElement
         var isSettable = DarwinBoolean(false)

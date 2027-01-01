@@ -45,7 +45,8 @@ nonisolated enum EncryptionKeyHandover {
         guard CommandLine.arguments.dropFirst().first == argument else { return false }
         let id = UUID().uuidString
         if let key = try? FileHandle.standardInput.readToEnd(), key.count == keyLength,
-           (try? keychain.add(key, withID: id)) != nil {
+            (try? keychain.add(key, withID: id)) != nil
+        {
             try? FileHandle.standardOutput.write(contentsOf: Data(id.utf8))
         }
         return true
@@ -57,8 +58,9 @@ nonisolated enum EncryptionKeyHandover {
         var code: SecCode?
         var requirement: SecRequirement?
         guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess, let code,
-              SecRequirementCreateWithString("cdhash H\"\(hash)\"" as CFString, [], &requirement) == errSecSuccess,
-              let requirement else { return false }
+            SecRequirementCreateWithString("cdhash H\"\(hash)\"" as CFString, [], &requirement) == errSecSuccess,
+            let requirement
+        else { return false }
         return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
     }
 }

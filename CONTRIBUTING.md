@@ -39,7 +39,7 @@ xcodebuild -project Beacon.xcodeproj -scheme Beacon -configuration Debug build
    ```
 
 2. Make the smallest complete change that solves the problem.
-3. Follow the existing Swift and SwiftUI style in the surrounding code.
+3. Follow the existing Swift and SwiftUI style in the surrounding code. Format the Swift files you change with `xcrun swift-format format -i <files>`.
 4. Add or update tests when behavior changes.
 5. Avoid committing build products, local Xcode user data, or unrelated formatting changes.
 

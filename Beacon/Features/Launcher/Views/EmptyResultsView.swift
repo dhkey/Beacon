@@ -83,9 +83,10 @@ struct EmptyResultsView: View {
             } else if session.isWaitingForReturn {
                 "Press Return when the text is ready"
             } else {
-                session.errorMessage ?? noResults(
-                    orWhenQueryIsEmpty: emptyCommandTitle(isLive: session.isLive)
-                )
+                session.errorMessage
+                    ?? noResults(
+                        orWhenQueryIsEmpty: emptyCommandTitle(isLive: session.isLive)
+                    )
             }
         case .extensions:
             isLoading ? "Loading extensions" : noResults(orWhenQueryIsEmpty: emptyCatalogTitle)

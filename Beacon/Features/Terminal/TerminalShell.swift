@@ -8,13 +8,15 @@ nonisolated struct TerminalShell {
     static var login: TerminalShell {
         let path = getpwuid(getuid()).flatMap { $0.pointee.pw_shell }.map { String(cString: $0) }
         let url = usableURL(forShellPath: path)
-        return TerminalShell(url: url, environment: environment(basedOn: ProcessInfo.processInfo.environment, shell: url))
+        return TerminalShell(
+            url: url, environment: environment(basedOn: ProcessInfo.processInfo.environment, shell: url))
     }
 
     /// zsh is a part of macOS, so it replaces a shell that was removed or only refuses to log in.
     static func usableURL(forShellPath path: String?) -> URL {
         guard let path, FileManager.default.isExecutableFile(atPath: path),
-              !["false", "nologin"].contains(URL(filePath: path).lastPathComponent) else {
+            !["false", "nologin"].contains(URL(filePath: path).lastPathComponent)
+        else {
             return URL(filePath: "/bin/zsh")
         }
         return URL(filePath: path)

@@ -69,9 +69,10 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
             throw ExtensionError.invalidManifest("“\(id)” is not a valid extension identifier.")
         }
         guard !main.isEmpty,
-              !main.hasPrefix("."),
-              !main.contains("/"),
-              main.hasSuffix(".js") else {
+            !main.hasPrefix("."),
+            !main.contains("/"),
+            main.hasSuffix(".js")
+        else {
             throw ExtensionError.invalidManifest("“\(main)” is not a valid script file name.")
         }
         try validateCommands()
@@ -97,30 +98,36 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
     private func validateSettings() throws {
         let settings = settings ?? []
         guard settings.count <= 10,
-              settings.allSatisfy({ Self.isValidIdentifier($0.id) }),
-              Set(settings.map(\.id)).count == settings.count,
-              settings.allSatisfy({ ($0.type == .secret) == ($0.header.map(Self.isValidHeader) ?? false) }),
-              settings.allSatisfy({ $0.scheme == nil || $0.type == .secret }),
-              settings.allSatisfy({ $0.secret == nil || $0.type == .url }),
-              settings.compactMap(\.scheme).allSatisfy(Self.isValidToken) else {
+            settings.allSatisfy({ Self.isValidIdentifier($0.id) }),
+            Set(settings.map(\.id)).count == settings.count,
+            settings.allSatisfy({ ($0.type == .secret) == ($0.header.map(Self.isValidHeader) ?? false) }),
+            settings.allSatisfy({ $0.scheme == nil || $0.type == .secret }),
+            settings.allSatisfy({ $0.secret == nil || $0.type == .url }),
+            settings.compactMap(\.scheme).allSatisfy(Self.isValidToken)
+        else {
             throw ExtensionError.invalidManifest("The settings are not valid.")
         }
-        let defaultHosts = try settings.compactMap { setting in try setting.default.map { try Self.host(of: $0, for: setting) } }
+        let defaultHosts = try settings.compactMap { setting in
+            try setting.default.map { try Self.host(of: $0, for: setting) }
+        }
         guard Set(defaultHosts) == Set(permissions?.servers ?? []) else {
-            throw ExtensionError.invalidManifest("The permissions must name the servers of the default addresses, and no others.")
+            throw ExtensionError.invalidManifest(
+                "The permissions must name the servers of the default addresses, and no others.")
         }
         let hasAddress = settings.contains { $0.type == .url }
         let usesAddresses = permissions?.usesAddresses ?? false
         let hasSecret = settings.contains { $0.type == .secret }
         guard usesAddresses == hasAddress, hasAddress || !hasSecret else {
-            throw ExtensionError.invalidManifest("Secrets need an address, and an address and the permission to send data or requests need each other.")
+            throw ExtensionError.invalidManifest(
+                "Secrets need an address, and an address and the permission to send data or requests need each other.")
         }
     }
 
     private static func host(of address: String, for setting: Setting) throws -> String {
         guard setting.type == .url, !setting.isSecret,
-              ExtensionSettings.value(from: address, for: .url) == address,
-              let url = URL(string: address), url.port == nil, let host = url.host() else {
+            ExtensionSettings.value(from: address, for: .url) == address,
+            let url = URL(string: address), url.port == nil, let host = url.host()
+        else {
             throw ExtensionError.invalidManifest("The default of “\(setting.id)” is not valid.")
         }
         return host
@@ -133,7 +140,9 @@ nonisolated struct ExtensionManifest: Codable, Hashable, Sendable {
 
     private static func isValidToken(_ name: String) -> Bool {
         (1...50).contains(name.count)
-            && name.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0 == "-" || ("0"..."9").contains($0)) }
+            && name.unicodeScalars.allSatisfy {
+                $0.isASCII && ($0.properties.isAlphabetic || $0 == "-" || ("0"..."9").contains($0))
+            }
     }
 
     static func isValidIdentifier(_ value: String) -> Bool {

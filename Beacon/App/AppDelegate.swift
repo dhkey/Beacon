@@ -66,7 +66,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         connectSetup()
         startServices()
 
-        let isOpenedInBackground = LoginItem.didOpenBeacon
+        let isOpenedInBackground =
+            LoginItem.didOpenBeacon
             || CommandLine.arguments.contains(Updater.backgroundRelaunchArgument)
         if !Self.isRunningUnitTests, !isOpenedInBackground {
             showLauncher()
@@ -137,17 +138,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await dependencies.clipboardHistory.start() }
         }
 
-#if !DEBUG
+        #if !DEBUG
         let updater = dependencies.updater
         Task { await updater.checkForUpdates() }
         repeatEvery(Self.updateCheckInterval) { await updater.checkForUpdates() }
-#endif
+        #endif
     }
 
     private func repeatEvery(_ interval: TimeInterval, _ action: @escaping @MainActor () async -> Void) {
-        timers.append(Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
-            Task { @MainActor in await action() }
-        })
+        timers.append(
+            Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
+                Task { @MainActor in await action() }
+            })
     }
 
     private func register(_ shortcut: KeyboardShortcut) {
@@ -156,9 +158,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func installUpdateIfIdle() {
         guard dependencies.updater.automaticallyInstallsUpdates,
-              !NSApp.isActive,
-              !dependencies.terminal.isRunningProgram,
-              !NSApp.windows.contains(where: { $0 is FloatingPanel && $0.isVisible }) else { return }
+            !NSApp.isActive,
+            !dependencies.terminal.isRunningProgram,
+            !NSApp.windows.contains(where: { $0 is FloatingPanel && $0.isVisible })
+        else { return }
         dependencies.updater.installAndRelaunch(inBackground: true)
     }
 

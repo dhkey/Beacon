@@ -50,7 +50,8 @@ struct ExtensionManifestTests {
             try ExtensionManifest.live(settings: [], permissions: ExtensionPermissions(send: true)).validate()
         }
         try ExtensionManifest.live(settings: [.webhook, .token]).validate()
-        try ExtensionManifest.live(settings: [.init(id: "webhook", title: "Webhook", type: .url, secret: true)]).validate()
+        try ExtensionManifest.live(settings: [.init(id: "webhook", title: "Webhook", type: .url, secret: true)])
+            .validate()
         for settings: [ExtensionManifest.Setting] in [
             [.webhook, .webhook],
             [.token],
@@ -106,7 +107,8 @@ struct ExtensionManifestTests {
             let manifest = ExtensionManifest.live(commands: [command])
             try manifest.validate()
             let installedExtension = InstalledExtension(manifest: manifest, directory: URL(filePath: "/"))
-            return ExtensionCommandSession(command: command, installedExtension: installedExtension, icon: nil).liveDelay
+            return ExtensionCommandSession(command: command, installedExtension: installedExtension, icon: nil)
+                .liveDelay
         }
         #expect(try delay(.init(id: "run", title: "Run", live: true)) == .seconds(0.6))
         #expect(try delay(.init(id: "run", title: "Run", live: true, liveDelay: 1.5)) == .seconds(1.5))

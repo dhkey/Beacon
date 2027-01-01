@@ -35,7 +35,8 @@ struct SearchMatcherTests {
     @Test func subtitleMatchesWordsButNotScatteredLetters() {
         let subtitle = "Find and copy text you copied before"
         #expect(SearchMatcher.match(query: "copy", title: "Clipboard History", subtitle: subtitle)?.kind == .words)
-        #expect(SearchMatcher.match(query: "history text", title: "Clipboard History", subtitle: subtitle)?.kind == .words)
+        #expect(
+            SearchMatcher.match(query: "history text", title: "Clipboard History", subtitle: subtitle)?.kind == .words)
         #expect(SearchMatcher.match(query: "fcb", title: "Clipboard History", subtitle: subtitle) == nil)
     }
 
@@ -51,10 +52,13 @@ struct SearchMatcherTests {
         ("cat", ["Podcasts"]),
         ("c", ["Calendar", "Visual Studio Code", "Xcode", "Podcasts", "Quick Notes"]),
         ("notes", ["Notes", "Notes Exporter", "Quick Notes"]),
-        ("s", [
-            "System Settings", "Visual Studio Code", "Notes", "Notes Exporter", "Podcasts", "Quick Notes",
-            "VPN Proxy Master"
-        ])
+        (
+            "s",
+            [
+                "System Settings", "Visual Studio Code", "Notes", "Notes Exporter", "Podcasts", "Quick Notes",
+                "VPN Proxy Master"
+            ]
+        )
     ])
     @MainActor func applicationsAreRankedByTheirNames(query: String, expected: [String]) {
         let applications = [
@@ -66,8 +70,9 @@ struct SearchMatcherTests {
 
     @Test @MainActor func tiesAreAlphabeticalOrKeepTheOriginalOrder() {
         let applications = ["System Settings", "Beacon Settings"].map(application)
-        #expect(SearchMatcher.bestMatches(in: applications, for: "set").map(\.title)
-            == ["Beacon Settings", "System Settings"])
+        #expect(
+            SearchMatcher.bestMatches(in: applications, for: "set").map(\.title)
+                == ["Beacon Settings", "System Settings"])
         #expect(SearchMatcher.filtered(applications, by: "set") == applications)
         #expect(SearchMatcher.filtered(applications, by: "") == applications)
     }

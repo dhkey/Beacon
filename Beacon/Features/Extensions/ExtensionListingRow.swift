@@ -70,11 +70,12 @@ struct ExtensionListingRow: View {
 
     private var permissionsButton: some View {
         let asksForMore = !listing.addedPermissions.isEmpty
-        let color = if selectedButton == .permissions {
-            Color.beaconCanvas(scheme)
-        } else {
-            asksForMore || isShowingPermissions ? Color.beaconAccent(scheme) : Color.beaconInk(scheme)
-        }
+        let color =
+            if selectedButton == .permissions {
+                Color.beaconCanvas(scheme)
+            } else {
+                asksForMore || isShowingPermissions ? Color.beaconAccent(scheme) : Color.beaconInk(scheme)
+            }
         return Button(action: onTogglePermissions) {
             HStack(spacing: 6) {
                 Image(systemName: isShowingPermissions ? "lock.shield.fill" : "lock.shield")

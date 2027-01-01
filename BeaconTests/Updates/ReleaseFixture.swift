@@ -85,14 +85,16 @@ struct ReleaseFixture {
             in: releaseURL
         )
         let archiveURL = releaseURL.appending(path: "Beacon-v\(version).zip")
-        try Self.run("/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", applicationURL.path, archiveURL.path)
+        try Self.run(
+            "/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", applicationURL.path, archiveURL.path)
 
         let signingKey = releaseSignature == .wrongKey ? Curve25519.Signing.PrivateKey() : Self.signingKey
-        let signatureData = switch releaseSignature {
-        case .empty: Data()
-        case .malformed: Data("not a signature".utf8)
-        default: try signingKey.signature(for: Data(contentsOf: archiveURL)).base64EncodedData()
-        }
+        let signatureData =
+            switch releaseSignature {
+            case .empty: Data()
+            case .malformed: Data("not a signature".utf8)
+            default: try signingKey.signature(for: Data(contentsOf: archiveURL)).base64EncodedData()
+            }
         let signatureURL = archiveURL.appendingPathExtension("sig")
         if releaseSignature != .notUploaded {
             try signatureData.write(to: signatureURL)

@@ -41,7 +41,8 @@ extension SettingsModel {
 
     private func openTab(withDigitKey keyCode: UInt16) -> Bool {
         guard let index = KeyCode.digitsFromOneToNine.firstIndex(of: keyCode),
-              SettingsTab.allCases.indices.contains(index) else { return false }
+            SettingsTab.allCases.indices.contains(index)
+        else { return false }
         open(SettingsTab.allCases[index])
         return true
     }

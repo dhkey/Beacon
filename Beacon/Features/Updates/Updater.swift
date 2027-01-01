@@ -14,7 +14,8 @@ final class Updater {
     }
 
     nonisolated static let repositoryName = "dhkey/Beacon"
-    nonisolated static let latestReleaseURL = URL(string: "https://api.github.com/repos/\(repositoryName)/releases/latest")!
+    nonisolated static let latestReleaseURL = URL(
+        string: "https://api.github.com/repos/\(repositoryName)/releases/latest")!
     nonisolated static let downloadsURL = URL(string: "https://github.com/\(repositoryName)/releases/download")!
     nonisolated static let backgroundRelaunchArgument = "--updated-in-background"
 
@@ -51,7 +52,8 @@ final class Updater {
 
     init(
         defaults: UserDefaults = .standard,
-        currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+        currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            ?? "0",
         applicationURL: URL = Bundle.main.bundleURL,
         bundleIdentifier: String? = Bundle.main.bundleIdentifier,
         latestReleaseURL: URL = Updater.latestReleaseURL,
@@ -210,14 +212,16 @@ final class Updater {
         let process = Process()
         process.executableURL = URL(filePath: "/bin/sh")
         // In the background, `open -g` keeps the app the person is typing in active.
-        let openArguments = inBackground
+        let openArguments =
+            inBackground
             ? ["-g", applicationURL.path, "--args", Self.backgroundRelaunchArgument]
             : [applicationURL.path]
-        process.arguments = [
-            "-c",
-            #"while /bin/kill -0 "$0" 2>/dev/null; do /bin/sleep 0.2; done; exec /usr/bin/open "$@""#,
-            String(ProcessInfo.processInfo.processIdentifier)
-        ] + openArguments
+        process.arguments =
+            [
+                "-c",
+                #"while /bin/kill -0 "$0" 2>/dev/null; do /bin/sleep 0.2; done; exec /usr/bin/open "$@""#,
+                String(ProcessInfo.processInfo.processIdentifier)
+            ] + openArguments
         try process.run()
         NSApp.terminate(nil)
     }

@@ -118,7 +118,8 @@ final class BeaconUITests: XCTestCase {
         XCTAssertTrue(searchField.waitForExistence(timeout: 2))
         searchField.click()
         searchField.typeText("zebra fixture")
-        XCTAssertTrue(app.buttons.matching(identifier: "launcherResult").element(boundBy: 1).waitForExistence(timeout: 2))
+        XCTAssertTrue(
+            app.buttons.matching(identifier: "launcherResult").element(boundBy: 1).waitForExistence(timeout: 2))
 
         searchField.typeKey(.downArrow, modifierFlags: [])
         searchField.typeKey(.return, modifierFlags: [])
@@ -212,9 +213,10 @@ final class BeaconUITests: XCTestCase {
     }
 
     private func waitForClipboardText(_ text: String) {
-        let copied = expectation(for: NSPredicate { _, _ in
-            NSPasteboard.general.string(forType: .string) == text
-        }, evaluatedWith: nil)
+        let copied = expectation(
+            for: NSPredicate { _, _ in
+                NSPasteboard.general.string(forType: .string) == text
+            }, evaluatedWith: nil)
         wait(for: [copied], timeout: 2)
     }
 
@@ -308,7 +310,8 @@ final class BeaconUITests: XCTestCase {
 
     @MainActor
     func testRightArrowReachesTheButtonsOfTheSelectedExtension() throws {
-        let app = application(favoriteIDs: ["command:extensions"], extensionsDirectory: try fixtureExtensionsDirectory())
+        let app = application(
+            favoriteIDs: ["command:extensions"], extensionsDirectory: try fixtureExtensionsDirectory())
         app.launch()
 
         let searchField = app.textFields["launcherSearchField"]

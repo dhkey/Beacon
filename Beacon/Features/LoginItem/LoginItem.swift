@@ -47,7 +47,8 @@ final class LoginItem {
         if isEnabled == shouldBeEnabled {
             errorMessage = nil
         } else if service.status == .requiresApproval {
-            errorMessage = "macOS keeps Beacon from opening at login. "
+            errorMessage =
+                "macOS keeps Beacon from opening at login. "
                 + "Allow it in System Settings under General › Login Items & Extensions."
         }
     }

@@ -64,7 +64,8 @@ struct ExtensionsPageTests {
     }
 
     @Test func permissionsOfTheSelectedExtensionCanBeShownAndHidden() throws {
-        let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: try sandbox.installedManager())
+        let model = LauncherModel(
+            defaults: isolatedDefaults(named: #function), extensions: try sandbox.installedManager())
 
         model.presentExtensions()
         #expect(model.listingIDShowingPermissions == nil)

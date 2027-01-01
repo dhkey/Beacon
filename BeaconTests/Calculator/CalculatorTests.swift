@@ -172,7 +172,8 @@ struct CalculatorTests {
         let cacheURL = directory.appending(path: "cache/ExchangeRates.json")
         try Self.rates.write(to: feedURL, atomically: true, encoding: .utf8)
 
-        let exchangeRates = ExchangeRates(sourceURLs: [directory.appending(path: "missing.json"), feedURL], cacheURL: cacheURL)
+        let exchangeRates = ExchangeRates(
+            sourceURLs: [directory.appending(path: "missing.json"), feedURL], cacheURL: cacheURL)
         let model = LauncherModel(
             defaults: isolatedDefaults(named: #function),
             exchangeRates: exchangeRates,

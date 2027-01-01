@@ -19,7 +19,8 @@ nonisolated struct CurrencyNames: Sendable {
         "£": ["GBP", "EGP", "FKP", "GIP", "SHP", "SSP"], "Rs": ["INR", "PKR", "LKR", "NPR", "MUR"],
         "¥": ["JPY", "CNY"], "kr": ["SEK", "NOK", "DKK", "ISK"],
         "zł": ["PLN"], "Kč": ["CZK"], "Ft": ["HUF"], "лв": ["BGN"], "Br": ["BYN", "ETB"], "₽": ["RUB"], "₴": ["UAH"],
-        "₺": ["TRY"], "₸": ["KZT"], "₾": ["GEL"], "฿": ["THB"], "₦": ["NGN"], "Rp": ["IDR"], "RM": ["MYR"], "S/": ["PEN"]
+        "₺": ["TRY"], "₸": ["KZT"], "₾": ["GEL"], "฿": ["THB"], "₦": ["NGN"], "Rp": ["IDR"], "RM": ["MYR"],
+        "S/": ["PEN"]
     ]
 
     /// Not every language, because macOS never frees what it loads for one.
@@ -74,7 +75,8 @@ nonisolated struct CurrencyNames: Sendable {
         }
         let queryWords = Self.words(in: phrase)
         guard let firstWord = queryWords.first,
-              queryWords.allSatisfy({ $0.unicodeScalars.count >= 3 }) else { return nil }
+            queryWords.allSatisfy({ $0.unicodeScalars.count >= 3 })
+        else { return nil }
 
         var candidates = weights(matching: firstWord)
         for word in queryWords.dropFirst() where !candidates.isEmpty {
@@ -166,9 +168,10 @@ nonisolated struct CurrencyNames: Sendable {
             let candidateScalars = Array(candidate.unicodeScalars)
             let sharedPrefix = zip(scalars, candidateScalars).prefix { $0 == $1 }.count
             guard sharedPrefix >= Self.stemLength,
-                  scalars.count - sharedPrefix <= 3,
-                  candidateScalars.count - sharedPrefix <= 2,
-                  sharedPrefix >= longestSharedPrefix else { continue }
+                scalars.count - sharedPrefix <= 3,
+                candidateScalars.count - sharedPrefix <= 2,
+                sharedPrefix >= longestSharedPrefix
+            else { continue }
             if sharedPrefix > longestSharedPrefix {
                 longestSharedPrefix = sharedPrefix
                 weights = [:]

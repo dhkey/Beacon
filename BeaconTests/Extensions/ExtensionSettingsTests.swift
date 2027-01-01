@@ -56,9 +56,10 @@ struct ExtensionSettingsTests {
         try manager.settings.setValue("https://example.com:8443/api", of: server, ofExtension: "test")
         try manager.settings.setValue(Self.address, of: .webhook, ofExtension: "test")
         try manager.settings.setValue(Self.address, of: secretAddress, ofExtension: "test")
-        #expect(manager.destinations(ofExtension: "test") == [
-            "example.com:8443", "hook.example.com", "the secret address you entered"
-        ])
+        #expect(
+            manager.destinations(ofExtension: "test") == [
+                "example.com:8443", "hook.example.com", "the secret address you entered"
+            ])
     }
 
     @Test func defaultAddressesAreUsedUntilThePersonEntersAnother() throws {
@@ -177,9 +178,10 @@ struct ExtensionSettingsTests {
 
     private func savedFiles() throws -> [String: Data] {
         let names = try FileManager.default.contentsOfDirectory(atPath: sandbox.settingsDirectory.path)
-        return try Dictionary(uniqueKeysWithValues: names.map { name in
-            (name, try Data(contentsOf: sandbox.settingsDirectory.appending(path: name)))
-        })
+        return try Dictionary(
+            uniqueKeysWithValues: names.map { name in
+                (name, try Data(contentsOf: sandbox.settingsDirectory.appending(path: name)))
+            })
     }
 
     private func isReadable(_ text: String) throws -> Bool {

@@ -56,7 +56,11 @@ struct ExtensionSettingsPage: View {
                 BeaconPicker(
                     title: "Run commands",
                     options: LiveCommandTrigger.allCases,
-                    selection: Binding { model.liveCommandTrigger } set: { model.select($0) },
+                    selection: Binding {
+                        model.liveCommandTrigger
+                    } set: {
+                        model.select($0)
+                    },
                     scheme: scheme,
                     name: \.displayName
                 )
@@ -80,7 +84,9 @@ struct ExtensionSettingsPage: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsRow(title: setting.title, detail: detail(of: setting), scheme: scheme) {
                 if model.savedValue(of: setting.id) != nil {
-                    button("Remove", identifier: "removeExtensionSettingButton", for: .removeExtensionSetting(id: setting.id))
+                    button(
+                        "Remove", identifier: "removeExtensionSettingButton",
+                        for: .removeExtensionSetting(id: setting.id))
                 }
             }
             HStack(spacing: 10) {

@@ -45,11 +45,13 @@ nonisolated enum ApplicationDiscovery {
     /// Includes applications with the hidden flag, because macOS sets it on the link to Safari in `/Applications`.
     /// Names that start with a dot are skipped: they belong to installers and updaters.
     private static func applications(in folder: URL) -> [InstalledApplication] {
-        guard let enumerator = FileManager.default.enumerator(
-            at: folder,
-            includingPropertiesForKeys: [.contentModificationDateKey],
-            options: .skipsPackageDescendants
-        ) else { return [] }
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: folder,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: .skipsPackageDescendants
+            )
+        else { return [] }
 
         var applications: [InstalledApplication] = []
         for case let url as URL in enumerator {

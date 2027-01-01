@@ -32,13 +32,17 @@ struct UpdateInstallationTests {
     }
 
     @Test func updatesThatDoNotMatchTheReleaseAreRejected() async throws {
-        let cases: [(String, applicationVersion: String, bundleIdentifier: String, signature: ReleaseFixture.CodeSignature, digest: String?, UpdateError)] = [
-            ("digest", "1.5.0", ReleaseFixture.bundleIdentifier, .valid, "sha256:00", .damagedArchive),
-            ("version", "1.6.0", ReleaseFixture.bundleIdentifier, .valid, nil, .unexpectedApplication),
-            ("bundle", "1.5.0", "com.example.Other", .valid, nil, .unexpectedApplication),
-            ("unsigned", "1.5.0", ReleaseFixture.bundleIdentifier, .missing, nil, .invalidSignature),
-            ("tampered", "1.5.0", ReleaseFixture.bundleIdentifier, .broken, nil, .invalidSignature)
-        ]
+        let cases:
+            [(
+                String, applicationVersion: String, bundleIdentifier: String, signature: ReleaseFixture.CodeSignature,
+                digest: String?, UpdateError
+            )] = [
+                ("digest", "1.5.0", ReleaseFixture.bundleIdentifier, .valid, "sha256:00", .damagedArchive),
+                ("version", "1.6.0", ReleaseFixture.bundleIdentifier, .valid, nil, .unexpectedApplication),
+                ("bundle", "1.5.0", "com.example.Other", .valid, nil, .unexpectedApplication),
+                ("unsigned", "1.5.0", ReleaseFixture.bundleIdentifier, .missing, nil, .invalidSignature),
+                ("tampered", "1.5.0", ReleaseFixture.bundleIdentifier, .broken, nil, .invalidSignature)
+            ]
         for (name, applicationVersion, bundleIdentifier, signature, digest, error) in cases {
             let fixture = try ReleaseFixture()
             defer { fixture.cleanUp() }

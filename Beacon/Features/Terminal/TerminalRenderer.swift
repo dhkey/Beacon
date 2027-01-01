@@ -46,7 +46,8 @@ struct TerminalRenderer {
             let isPlain = cells[start].character.isASCII
             var end = start + 1
             while end < cells.count, cells[end].style == style,
-                  cells[end].isCovered || (isPlain && cells[end].character.isASCII) {
+                cells[end].isCovered || (isPlain && cells[end].character.isASCII)
+            {
                 end += 1
             }
             draw(cells[start..<end], style: style, row: row)
@@ -85,7 +86,8 @@ struct TerminalRenderer {
         }
         frame.fill()
         String(cell.character)
-            .draw(at: frame.origin, withAttributes: attributes(of: cell.style, color: BeaconColor.canvas.dynamicNSColor))
+            .draw(
+                at: frame.origin, withAttributes: attributes(of: cell.style, color: BeaconColor.canvas.dynamicNSColor))
     }
 
     private func drawMarkedText(at origin: NSPoint) {
@@ -107,7 +109,8 @@ struct TerminalRenderer {
     }
 
     private func foregroundColor(of style: TerminalScreen.Style) -> NSColor {
-        let color = style.isInverse
+        let color =
+            style.isInverse
             ? style.background?.nsColor ?? BeaconColor.canvas.dynamicNSColor
             : style.foreground?.nsColor ?? BeaconColor.ink.dynamicNSColor
         return style.isFaint ? color.withAlphaComponent(0.6) : color

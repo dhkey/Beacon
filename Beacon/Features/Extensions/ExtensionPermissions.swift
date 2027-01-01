@@ -49,7 +49,8 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
 
     func validate() throws {
         guard read.count <= 10, applications.count <= 10, hosts.count <= 10,
-              servers.count <= 10 else {
+            servers.count <= 10
+        else {
             throw ExtensionError.invalidManifest("The extension asks for too many permissions.")
         }
         for path in read where !Self.isReadablePath(path) {
@@ -70,7 +71,8 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
     /// Only data inside an application's own support folder can be asked for, never the whole folder.
     static func isReadablePath(_ path: String) -> Bool {
         guard path.hasPrefix(readableRoot),
-              path.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { return false }
+            path.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) })
+        else { return false }
         let components = path.dropFirst(readableRoot.count).split(separator: "/", omittingEmptySubsequences: false)
         return components.count >= 2
             && components.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
@@ -81,14 +83,17 @@ nonisolated struct ExtensionPermissions: Codable, Hashable, Sendable {
         let components = path.lowercased().split(separator: "/").map(String.init)
         if components.contains(where: privateNames.contains) { return true }
         guard let supportIndex = components.firstIndex(of: "application support"),
-              components.indices.contains(supportIndex + 1) else { return false }
+            components.indices.contains(supportIndex + 1)
+        else { return false }
         return privateSupportFolders.contains(components[supportIndex + 1])
     }
 
     static func isAllowedApplication(_ bundleIdentifier: String) -> Bool {
         bundleIdentifier.contains(".")
             && bundleIdentifier.unicodeScalars.allSatisfy { scalar in
-                scalar.isASCII && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) || "-._".unicodeScalars.contains(scalar))
+                scalar.isASCII
+                    && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar)
+                        || "-._".unicodeScalars.contains(scalar))
             }
             && !applicationsThatRunFiles.contains(bundleIdentifier.lowercased())
     }

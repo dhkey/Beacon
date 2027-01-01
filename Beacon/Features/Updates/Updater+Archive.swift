@@ -33,7 +33,8 @@ extension Updater {
         do {
             let newApplicationURL = try extractApplication(from: data, into: directory)
             try checkIdentity(of: newApplicationURL, bundleIdentifier: bundleIdentifier, version: version)
-            return VerifiedUpdate(applicationURL: newApplicationURL, codeHash: try verifiedCodeHash(of: newApplicationURL))
+            return VerifiedUpdate(
+                applicationURL: newApplicationURL, codeHash: try verifiedCodeHash(of: newApplicationURL))
         } catch {
             try? fileManager.removeItem(at: directory)
             throw error
@@ -68,7 +69,8 @@ extension Updater {
     ) throws {
         guard let bundle = Bundle(url: applicationURL) else { throw UpdateError.missingApplication }
         guard bundle.bundleIdentifier == bundleIdentifier,
-              bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version else {
+            bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version
+        else {
             throw UpdateError.unexpectedApplication
         }
     }
@@ -77,13 +79,15 @@ extension Updater {
         var staticCode: SecStaticCode?
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
         guard SecStaticCodeCreateWithPath(applicationURL as CFURL, [], &staticCode) == errSecSuccess,
-              let staticCode,
-              SecStaticCodeCheckValidity(staticCode, flags, nil) == errSecSuccess else {
+            let staticCode,
+            SecStaticCodeCheckValidity(staticCode, flags, nil) == errSecSuccess
+        else {
             throw UpdateError.invalidSignature
         }
         var information: CFDictionary?
         guard SecCodeCopySigningInformation(staticCode, [], &information) == errSecSuccess,
-              let codeHash = (information as? [CFString: Any])?[kSecCodeInfoUnique] as? Data else {
+            let codeHash = (information as? [CFString: Any])?[kSecCodeInfoUnique] as? Data
+        else {
             throw UpdateError.invalidSignature
         }
         return codeHash

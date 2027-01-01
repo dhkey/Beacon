@@ -87,7 +87,9 @@ struct ApplicationIndexTests {
             }
         )
         applications.refresh()
-        try await waitUntil { applications.applications.count == 2 && applications.applications.allSatisfy { $0.icon != nil } }
+        try await waitUntil {
+            applications.applications.count == 2 && applications.applications.allSatisfy { $0.icon != nil }
+        }
         #expect(Set(loadedIcons.withLock { $0 }) == [notes.url, zed.url])
 
         installed.withLock { $0 = [notes, updatedZed] }

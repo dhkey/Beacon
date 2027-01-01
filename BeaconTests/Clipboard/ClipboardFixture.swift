@@ -66,10 +66,11 @@ struct ClipboardFixture {
     }
 
     static func image(width: Int = 4, height: Int = 3, as type: UTType = .png) throws -> Data {
-        let bitmap = try #require(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
-            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-        ))
+        let bitmap = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            ))
         bitmap.setColor(.systemRed, atX: 0, y: 0)
         return try #require(bitmap.representation(using: type == .tiff ? .tiff : .png, properties: [:]))
     }

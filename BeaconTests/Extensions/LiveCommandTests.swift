@@ -16,12 +16,14 @@ struct LiveCommandTests {
     }
 
     @Test func liveCommandRunsForTheLatestTextAndCopiesItsResult() async throws {
-        let manager = try sandbox.installedManager(.live(), script: """
-            beacon.registerCommand("run", (query) => {
-              if (query === "fail") throw new Error("no luck");
-              return [{ title: query + "!", action: { type: "copy", text: query + "!" } }];
-            });
-            """)
+        let manager = try sandbox.installedManager(
+            .live(),
+            script: """
+                beacon.registerCommand("run", (query) => {
+                  if (query === "fail") throw new Error("no luck");
+                  return [{ title: query + "!", action: { type: "copy", text: query + "!" } }];
+                });
+                """)
         let model = makeLauncher(extensions: manager)
         var dismissalCount = 0
         model.onDismiss = { dismissalCount += 1 }
@@ -58,7 +60,8 @@ struct LiveCommandTests {
 
     @Test func liveCommandCanWaitForReturn() async throws {
         let manager = try sandbox.installedManager(.live(), script: Self.exclaimScript)
-        let settings = try SettingsModel(defaults: isolatedDefaults(named: #function + ".settings"), extensions: manager)
+        let settings = try SettingsModel(
+            defaults: isolatedDefaults(named: #function + ".settings"), extensions: manager)
         settings.openSettings(ofExtension: "test")
         #expect(settings.controls == [.liveCommandTrigger])
         #expect(settings.selectedControl == .liveCommandTrigger)
@@ -121,9 +124,11 @@ struct LiveCommandTests {
         let pasteboard = Self.uniquePasteboard()
         defer { pasteboard.releaseGlobally() }
         let workspace = WorkspaceSpy()
-        let manager = try sandbox.installedManager(.live(), script: """
-            beacon.registerCommand("run", (query) => [{ title: query, action: { type: "paste", text: query } }]);
-            """)
+        let manager = try sandbox.installedManager(
+            .live(),
+            script: """
+                beacon.registerCommand("run", (query) => [{ title: query, action: { type: "paste", text: query } }]);
+                """)
         let model = makeLauncher(extensions: manager, pasteboard: pasteboard, workspace: workspace)
         var pasteCountWhenDismissed: Int?
         model.onDismiss = { pasteCountWhenDismissed = workspace.pasteCount }
@@ -153,12 +158,14 @@ struct LiveCommandTests {
         let manifest = ExtensionManifest.live(
             settings: [.server], permissions: ExtensionPermissions(servers: ["api.example.com"], request: true)
         )
-        let manager = try sandbox.installedManager(manifest, script: """
-            beacon.registerCommand("run", (query) => {
-              if (query === "slow") beacon.request("server");
-              return [{ title: query, action: { type: "close" } }];
-            });
-            """)
+        let manager = try sandbox.installedManager(
+            manifest,
+            script: """
+                beacon.registerCommand("run", (query) => {
+                  if (query === "slow") beacon.request("server");
+                  return [{ title: query, action: { type: "close" } }];
+                });
+                """)
         let session = try liveSession(of: manager)
         let runner = makeRunner(extensions: manager, server: SilentServer.self)
         var titles: [String] = []
@@ -176,12 +183,14 @@ struct LiveCommandTests {
         let manifest = ExtensionManifest.live(
             settings: [.server], permissions: ExtensionPermissions(servers: ["api.example.com"], request: true)
         )
-        let manager = try sandbox.installedManager(manifest, script: """
-            beacon.registerCommand("run", (query) => {
-              beacon.save(beacon.request("server").text);
-              return [{ title: query, action: { type: "close" } }];
-            });
-            """)
+        let manager = try sandbox.installedManager(
+            manifest,
+            script: """
+                beacon.registerCommand("run", (query) => {
+                  beacon.save(beacon.request("server").text);
+                  return [{ title: query, action: { type: "close" } }];
+                });
+                """)
         let runner = makeRunner(extensions: manager, server: WaitingServer.self)
         var finishedCount = 0
         runner.onFinish = { _, _ in finishedCount += 1 }

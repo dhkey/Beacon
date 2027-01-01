@@ -64,11 +64,12 @@ nonisolated extension TerminalScreen.Style {
         from parts: [Int], followedBy values: ArraySlice<[Int]>
     ) -> (color: TerminalScreen.Color?, followingCount: Int) {
         guard parts.count < 2 else { return (color(from: Array(parts.dropFirst())), 0) }
-        let count = switch values.first?.first {
-        case 5: 2
-        case 2: 4
-        default: 1
-        }
+        let count =
+            switch values.first?.first {
+            case 5: 2
+            case 2: 4
+            default: 1
+            }
         return (color(from: values.prefix(count).map { $0.first ?? 0 }), count)
     }
 

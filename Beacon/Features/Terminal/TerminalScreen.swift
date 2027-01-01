@@ -153,22 +153,22 @@ nonisolated extension TerminalScreen {
 
     private mutating func performEscape(_ final: Character, intermediate: Character?) {
         switch (intermediate, final) {
-        case ("(", _): // Choose letters or line drawing characters
+        case ("(", _):  // Choose letters or line drawing characters
             usesLineDrawing = final == "0"
-        case ("#", "8"): // Fill the screen to test it
+        case ("#", "8"):  // Fill the screen to test it
             grid = TerminalGrid(size: size, filledWith: Cell(character: "E"))
-        case (nil, "7"): // Save the cursor
+        case (nil, "7"):  // Save the cursor
             savedCursor = currentCursor
-        case (nil, "8"): // Restore the cursor
+        case (nil, "8"):  // Restore the cursor
             restore(savedCursor)
-        case (nil, "D"): // Move down and scroll if necessary
+        case (nil, "D"):  // Move down and scroll if necessary
             lineFeed()
-        case (nil, "E"): // Next line
+        case (nil, "E"):  // Next line
             moveTo(column: 0)
             lineFeed()
-        case (nil, "M"): // Move up and scroll if necessary
+        case (nil, "M"):  // Move up and scroll if necessary
             reverseLineFeed()
-        case (nil, "c"): // Reset
+        case (nil, "c"):  // Reset
             reset()
         default:
             break
@@ -179,15 +179,15 @@ nonisolated extension TerminalScreen {
         switch (sequence.prefix, sequence.intermediates, sequence.final) {
         case (nil, "", _):
             performStandard(sequence)
-        case (nil, "!", "p"): // Soft reset
+        case (nil, "!", "p"):  // Soft reset
             softReset()
-        case ("?", "", "h"), ("?", "", "l"): // Turn private modes on or off
+        case ("?", "", "h"), ("?", "", "l"):  // Turn private modes on or off
             for value in sequence.values {
                 setPrivateMode(PrivateMode(rawValue: value.first ?? 0), isOn: sequence.final == "h")
             }
-        case ("?", "", "J"), ("?", "", "K"): // Erase, except for protected cells, which are not supported
+        case ("?", "", "J"), ("?", "", "K"):  // Erase, except for protected cells, which are not supported
             performStandard(sequence)
-        case (">", "", "c"): // Which terminal is this?
+        case (">", "", "c"):  // Which terminal is this?
             // Terminal answers the same, and programs then use only what both can do.
             answer("\u{1B}[>1;95;0c")
         default:
@@ -246,9 +246,9 @@ nonisolated extension TerminalScreen {
 
     private mutating func reportStatus(_ question: Int) {
         switch question {
-        case 5: // Is the terminal all right?
+        case 5:  // Is the terminal all right?
             answer("\u{1B}[0n")
-        case 6: // Where is the cursor?
+        case 6:  // Where is the cursor?
             let row = usesOriginMode ? cursor.row - scrollTop : cursor.row
             answer("\u{1B}[\(row + 1);\(cursor.column + 1)R")
         default:
@@ -439,7 +439,8 @@ nonisolated extension TerminalScreen {
         isWrapPending = false
         cursor.column = min(max(column, 0), size.columns - 1)
         guard let row else { return }
-        cursor.row = usesOriginMode
+        cursor.row =
+            usesOriginMode
             ? min(max(row + scrollTop, scrollTop), scrollBottom)
             : min(max(row, 0), size.rows - 1)
     }

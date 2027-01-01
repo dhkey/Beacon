@@ -211,18 +211,20 @@ nonisolated enum ExtensionRuntime {
         }
         let post: @convention(block) (String, JSValue) -> Any = { settingID, body in
             throwingToScript {
-                try scriptValue(of: send(isPermitted: access.permissions.usesAddresses) {
-                    [ExtensionRequest(settingID: settingID, body: try json(from: body))]
-                }[0].get())
+                try scriptValue(
+                    of: send(isPermitted: access.permissions.usesAddresses) {
+                        [ExtensionRequest(settingID: settingID, body: try json(from: body))]
+                    }[0].get())
             }
         }
         beacon.setObject(post, forKeyedSubscript: "post" as NSString)
 
         let request: @convention(block) (String, JSValue) -> Any = { settingID, options in
             throwingToScript {
-                try scriptValue(of: send(isPermitted: access.permissions.request) {
-                    [try extensionRequest(settingID: settingID, options: options)]
-                }[0].get())
+                try scriptValue(
+                    of: send(isPermitted: access.permissions.request) {
+                        [try extensionRequest(settingID: settingID, options: options)]
+                    }[0].get())
             }
         }
         beacon.setObject(request, forKeyedSubscript: "request" as NSString)
@@ -268,7 +270,8 @@ nonisolated enum ExtensionRuntime {
         }
         return try (0..<count).map { index in
             guard let options = list.objectAtIndexedSubscript(index), options.isObject,
-                  let settingID = options.objectForKeyedSubscript("setting"), settingID.isString else {
+                let settingID = options.objectForKeyedSubscript("setting"), settingID.isString
+            else {
                 throw ExtensionError.request("Every request must name the setting with its address.")
             }
             return try extensionRequest(settingID: settingID.toString(), options: options)
@@ -288,8 +291,9 @@ nonisolated enum ExtensionRuntime {
     ) {
         let load: @convention(block) () -> Any = {
             guard let context = JSContext.current(), let text = storage?.load(),
-                  let value = context.objectForKeyedSubscript("JSON")?.invokeMethod("parse", withArguments: [text]),
-                  !value.isUndefined else { return NSNull() }
+                let value = context.objectForKeyedSubscript("JSON")?.invokeMethod("parse", withArguments: [text]),
+                !value.isUndefined
+            else { return NSNull() }
             return value
         }
         beacon.setObject(load, forKeyedSubscript: "load" as NSString)
@@ -367,12 +371,14 @@ nonisolated enum ExtensionRuntime {
     /// JavaScriptCore exports this function without declaring it in a public header, so it is looked up by name.
     /// Without it a script could loop forever, so extensions do not run if it is ever removed.
     private static func limitExecutionTime(of context: JSContext, to seconds: Double) -> Bool {
-        typealias SetTimeLimit = @convention(c) (
-            JSContextGroupRef?, Double, UnsafeRawPointer?, UnsafeMutableRawPointer?
-        ) -> Void
+        typealias SetTimeLimit =
+            @convention(c) (
+                JSContextGroupRef?, Double, UnsafeRawPointer?, UnsafeMutableRawPointer?
+            ) -> Void
         let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)
         guard let symbol = dlsym(defaultHandle, "JSContextGroupSetExecutionTimeLimit"),
-              let group = JSContextGetGroup(context.jsGlobalContextRef) else { return false }
+            let group = JSContextGetGroup(context.jsGlobalContextRef)
+        else { return false }
         unsafeBitCast(symbol, to: SetTimeLimit.self)(group, seconds, nil, nil)
         return true
     }

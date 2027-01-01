@@ -22,8 +22,9 @@ struct DoubleModifierPressDetector {
         guard modifierIsPressed else { return false }
 
         if let previousPressTimestamp,
-           timestamp >= previousPressTimestamp,
-           timestamp - previousPressTimestamp <= Self.maximumInterval {
+            timestamp >= previousPressTimestamp,
+            timestamp - previousPressTimestamp <= Self.maximumInterval
+        {
             self.previousPressTimestamp = nil
             return true
         }

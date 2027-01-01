@@ -14,7 +14,9 @@ nonisolated enum ClipboardImage {
     private static let displayScale = 2.0
 
     /// Applications often offer the same image in several formats. The first ones keep animation and transparency.
-    static let pasteboardTypes = [UTType.gif, .png, .heic, .jpeg, .tiff].map { NSPasteboard.PasteboardType($0.identifier) }
+    static let pasteboardTypes = [UTType.gif, .png, .heic, .jpeg, .tiff].map {
+        NSPasteboard.PasteboardType($0.identifier)
+    }
 
     /// Decoding a large image takes a while and a lot of memory, so it runs off the main actor and frees it at once.
     @concurrent
@@ -24,22 +26,27 @@ nonisolated enum ClipboardImage {
     ) async -> (data: Data, image: ClipboardHistory.Image)? {
         autoreleasepool {
             guard copied.count <= maximumCopiedByteCount,
-                  let source = imageSource(for: copied),
-                  let size = pixelSize(of: source),
-                  size.width * size.height <= maximumPixelCount,
-                  let thumbnail = thumbnail(of: source, pixelSize: size) else { return nil }
+                let source = imageSource(for: copied),
+                let size = pixelSize(of: source),
+                size.width * size.height <= maximumPixelCount,
+                let thumbnail = thumbnail(of: source, pixelSize: size)
+            else { return nil }
 
             let isUncompressed = type.rawValue == UTType.tiff.identifier
             guard let data = isUncompressed ? png(from: source) : copied,
-                  data.count <= maximumSavedByteCount else { return nil }
-            return (data, ClipboardHistory.Image(
-                type: isUncompressed ? UTType.png.identifier : type.rawValue,
-                width: size.width,
-                height: size.height,
-                byteCount: data.count,
-                digest: Data(SHA256.hash(data: data)),
-                thumbnail: thumbnail
-            ))
+                data.count <= maximumSavedByteCount
+            else { return nil }
+            return (
+                data,
+                ClipboardHistory.Image(
+                    type: isUncompressed ? UTType.png.identifier : type.rawValue,
+                    width: size.width,
+                    height: size.height,
+                    byteCount: data.count,
+                    digest: Data(SHA256.hash(data: data)),
+                    thumbnail: thumbnail
+                )
+            )
         }
     }
 
@@ -58,9 +65,10 @@ nonisolated enum ClipboardImage {
     private static func pixelSize(of source: CGImageSource) -> PixelSize? {
         let validSideLengths = 1...maximumSideLength
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int,
-              validSideLengths.contains(width), validSideLengths.contains(height) else { return nil }
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int,
+            validSideLengths.contains(width), validSideLengths.contains(height)
+        else { return nil }
         let orientation = properties[kCGImagePropertyOrientation] as? UInt32 ?? CGImagePropertyOrientation.up.rawValue
         let isTurnedSideways = orientation >= CGImagePropertyOrientation.leftMirrored.rawValue
         return isTurnedSideways ? (height, width) : (width, height)
