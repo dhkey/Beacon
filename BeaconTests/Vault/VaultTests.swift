@@ -77,11 +77,11 @@ struct VaultTests {
     @Test func vaultIsInUseDuringChangesAndUntilSomethingElseIsCopied() async throws {
         let fixture = try VaultFixture()
         defer { fixture.cleanUp() }
-        let cat = try fixture.makeFile(named: "Cat.png")
+        var wasInUseDuringChange = false
+        fixture.vault.onChange = { [unowned vault = fixture.vault] in wasInUseDuringChange = vault.isInUse }
         #expect(!fixture.vault.isInUse)
-        let adding = Task { try await fixture.vault.add(cat) }
-        try await waitUntil { fixture.vault.isInUse }
-        try await adding.value
+        try await fixture.addFiles(named: "Cat.png")
+        #expect(wasInUseDuringChange)
         #expect(!fixture.vault.isInUse)
 
         try await fixture.vault.copy(fixture.vault.items[0])
