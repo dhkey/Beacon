@@ -113,7 +113,6 @@ nonisolated enum SearchMatcher {
     }
 }
 
-/// Folding a title is slow, so it is done once for the query and all its alternatives.
 private nonisolated struct SearchableTitle {
     let normalized: String
     let initials: String

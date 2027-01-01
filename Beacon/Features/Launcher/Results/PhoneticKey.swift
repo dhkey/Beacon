@@ -1,4 +1,3 @@
-/// A rough outline of how Latin text sounds, equal for an English name and its transliterated pronunciation.
 nonisolated struct PhoneticKey: Equatable {
     private static let vowel = UInt8(ascii: "*")
 
@@ -22,7 +21,6 @@ nonisolated struct PhoneticKey: Equatable {
         sounds.count { $0 != Self.vowel && !Self.isDigit($0) }
     }
 
-    /// Expects words that `SearchMatcher.normalized` has already folded.
     init(words: [some Collection<UInt8>]) {
         for word in words {
             append(Array(word))

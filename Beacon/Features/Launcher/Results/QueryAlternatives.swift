@@ -5,7 +5,6 @@ nonisolated enum QueryAlternatives {
 
     private static let minimumPhoneticKeyLength = 3
     private static let minimumConsonantCount = 2
-    /// Every ordinary Latin query also has a reading in Cyrillic, so a short one would match by chance.
     private static let minimumConsonantCountOnLatinKeys = 3
 
     private static let latinKeys = #"`qwertyuiop[]asdfghjkl;'zxcvbnm,.\~{}:"<>"#
