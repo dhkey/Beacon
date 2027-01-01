@@ -42,6 +42,12 @@ extension LauncherModel {
             openExtensions()
         case .clipboardHistory:
             openClipboardHistory()
+        case .vault:
+            openVault()
+        case .vaultItem(let item):
+            copy(item, pastes: true)
+        case .saveVaultItemName(let item, let name):
+            saveName(name, of: item)
         case .terminal:
             openTerminal()
         case .savedCommand(let command):
@@ -98,6 +104,14 @@ extension LauncherModel {
             copy(entry, pastes: false)
         case .removeClipboardEntry(let entry):
             clipboardHistory.remove(entry)
+        case .pasteVaultItem(let item):
+            copy(item, pastes: true)
+        case .copyVaultItem(let item):
+            copy(item, pastes: false)
+        case .renameVaultItem(let item):
+            openVaultItemName(of: item)
+        case .removeVaultItem(let item):
+            remove(item)
         case .installExtension(let listing):
             installOrUpdate(listing)
         case .togglePermissions(let listing):
@@ -129,6 +143,8 @@ extension LauncherModel {
             uninstallSelectedExtension()
         } else if isShowingClipboardHistory {
             removeSelectedClipboardEntry()
+        } else if isShowingVault {
+            confirmVaultItemRemoval()
         }
     }
 

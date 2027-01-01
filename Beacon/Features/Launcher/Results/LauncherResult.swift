@@ -45,6 +45,9 @@ enum LauncherTarget: Hashable {
     case extensionListing(ExtensionManager.Listing)
     case clipboardHistory
     case clipboardEntry(ClipboardHistory.Entry)
+    case vault
+    case vaultItem(VaultItem)
+    case saveVaultItemName(VaultItem, String)
     case terminal
     case savedCommand(String)
     case newSavedCommand
@@ -60,6 +63,8 @@ enum LauncherResultID {
     static let settings = "command:settings"
     static let extensions = "command:extensions"
     static let clipboardHistory = "command:clipboard-history"
+    static let vault = "command:vault"
+    static let saveVaultItemName = "command:save-vault-item-name"
     static let terminal = "command:terminal"
     static let newSavedCommand = "command:new-command"
     static let saveCommand = "command:save-command"

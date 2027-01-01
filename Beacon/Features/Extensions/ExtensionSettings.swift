@@ -173,9 +173,7 @@ final class ExtensionSettings {
 
     private func write(_ values: [String: String], to file: URL, encoding: (Data) throws -> Data) throws {
         let fileManager = FileManager.default
-        try fileManager.createDirectory(
-            at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
-        )
+        try fileManager.createPrivateDirectory(at: directory)
         try encoding(JSONEncoder().encode(values)).write(to: file, options: .atomic)
         try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }

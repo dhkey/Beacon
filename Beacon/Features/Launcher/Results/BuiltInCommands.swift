@@ -26,6 +26,7 @@ extension LauncherResult {
             tint: .sand,
             target: .clipboardHistory
         ),
+        .vault,
         .terminal,
         .newSavedCommand,
         LauncherResult(

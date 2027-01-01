@@ -10,8 +10,12 @@ nonisolated protocol EncryptionKeychain: Sendable {
 
 /// macOS gives a key only to the application that added it. Every version of Beacon counts as another application.
 nonisolated struct SystemEncryptionKeychain: EncryptionKeychain {
-    struct Failure: Error {
+    struct Failure: LocalizedError {
         let status: OSStatus
+
+        var errorDescription: String? {
+            "Beacon can’t use your keychain. Unlock it, then try again."
+        }
     }
 
     let service: String

@@ -18,10 +18,14 @@ struct EncryptionKeyTests {
         }
 
         let saved = try key.make()
+        keychain.state.withLock { $0.isLocked = true }
+        #expect(throws: InMemoryEncryptionKeychain.Locked.self) { try key.checkAccess() }
+        keychain.state.withLock { $0.isLocked = false }
+        try key.checkAccess()
         #expect(throws: CancellationError.self) { try key.handOver { _ in throw CancellationError() } }
         #expect(try EncryptionKey(idURL: idURL, keychain: keychain).load() == saved)
 
-        try key.handOver { data in
+        try EncryptionKey(idURL: idURL, keychain: keychain).handOver { data in
             try keychain.add(data, withID: "update")
             return "update"
         }

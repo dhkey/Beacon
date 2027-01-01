@@ -20,6 +20,7 @@ final class LauncherModel {
     private(set) var results: [LauncherResult] = []
     private(set) var optionsMenu: ResultOptionsMenu?
     private(set) var errorMessage: String?
+    var isReceivingMedia = false
     private var selection = ResultSelection()
 
     @ObservationIgnored var onPresent: (() -> Void)?
@@ -30,6 +31,7 @@ final class LauncherModel {
     let applications: ApplicationIndex
     let extensions: ExtensionManager
     let clipboardHistory: ClipboardHistory
+    let vault: Vault
     let terminal: TerminalSession
     let updater: Updater
     let favorites: FavoritesStore
@@ -42,14 +44,16 @@ final class LauncherModel {
     let extensionControls: ExtensionListingControls
     let commandRunner: ExtensionCommandRunner
     private let clipboardResults: ClipboardResults
+    private let vaultResults = VaultResults()
     private let imagePreviewer: ClipboardImagePreviewer
-    @ObservationIgnored private var imageCopyTask: Task<Void, Never>?
+    @ObservationIgnored private var copyTask: Task<Void, Never>?
 
     init(
         favorites: FavoritesStore,
         applications: ApplicationIndex,
         calculations: CalculationSearch,
         clipboardHistory: ClipboardHistory,
+        vault: Vault,
         terminal: TerminalSession,
         savedCommands: SavedCommandsStore,
         extensions: ExtensionManager,
@@ -60,6 +64,7 @@ final class LauncherModel {
         self.applications = applications
         self.calculations = calculations
         self.clipboardHistory = clipboardHistory
+        self.vault = vault
         self.terminal = terminal
         self.savedCommands = savedCommands
         self.extensions = extensions
@@ -75,11 +80,13 @@ final class LauncherModel {
             applications: applications,
             calculations: calculations,
             clipboardHistory: clipboardHistory,
+            vault: vault,
             savedCommands: savedCommands,
             extensions: extensions,
             updater: updater,
             extensionResults: extensionResults,
-            clipboardResults: clipboardResults
+            clipboardResults: clipboardResults,
+            vaultResults: vaultResults
         )
         observeFeatures()
         reloadExtensionResults()
@@ -98,6 +105,12 @@ final class LauncherModel {
             guard let self else { return }
             clipboardResults.removeThumbnails(notIn: clipboardHistory.entries)
             guard isShowingClipboardHistory else { return }
+            rebuildResults()
+        }
+        vault.onChange = { [weak self] in
+            guard let self else { return }
+            vaultResults.removeThumbnails(notIn: vault.items)
+            guard isShowingVault else { return }
             rebuildResults()
         }
     }
@@ -159,6 +172,8 @@ extension LauncherModel {
             extensionControls.hidePermissions()
         } else if returnToPreviousItems() {
             return
+        } else if isNamingVaultItem {
+            show(.vault)
         } else if isShowingPage {
             show(.home)
         } else {
@@ -360,6 +375,28 @@ extension LauncherModel {
     }
 }
 
+// MARK: - Copying
+
+extension LauncherModel {
+    /// Pressing Return again while something is copied must not paste it twice.
+    func startCopying(pastes: Bool, _ copy: @escaping () async -> Bool) {
+        guard copyTask == nil else { return }
+        copyTask = Task {
+            defer { copyTask = nil }
+            if await copy() {
+                finishCopying(pastes: pastes)
+            }
+        }
+    }
+
+    private func finishCopying(pastes: Bool) {
+        dismiss()
+        if pastes {
+            workspace.pasteIntoFocusedField()
+        }
+    }
+}
+
 // MARK: - Clipboard history
 
 extension LauncherModel {
@@ -373,18 +410,10 @@ extension LauncherModel {
             clipboardHistory.copy(text, source: entry.source)
             finishCopying(pastes: pastes)
         case .image:
-            copyImage(of: entry, pastes: pastes)
-        }
-    }
-
-    private func copyImage(of entry: ClipboardHistory.Entry, pastes: Bool) {
-        guard imageCopyTask == nil else { return }
-        imageCopyTask = Task {
-            defer { imageCopyTask = nil }
-            if await clipboardHistory.copyImage(of: entry) {
-                finishCopying(pastes: pastes)
-            } else {
-                showUnreadableImageError()
+            startCopying(pastes: pastes) { [self] in
+                let isCopied = await clipboardHistory.copyImage(of: entry)
+                if !isCopied { showUnreadableImageError() }
+                return isCopied
             }
         }
     }
@@ -411,13 +440,6 @@ extension LauncherModel {
     private func showUnreadableImageError() {
         closeImagePreview()
         errorMessage = "Couldn’t read this image. Copy it again to keep it in the history."
-    }
-
-    private func finishCopying(pastes: Bool) {
-        dismiss()
-        if pastes {
-            workspace.pasteIntoFocusedField()
-        }
     }
 
     @discardableResult

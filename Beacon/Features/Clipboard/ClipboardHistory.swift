@@ -133,14 +133,8 @@ final class ClipboardHistory {
         onChange?()
     }
 
-    /// Matches every word anywhere in the text, because fuzzy matching would accept almost any long text.
     func entries(matching query: String) -> [Entry] {
-        let words = query.split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return entries }
-        return entries.filter { entry in
-            let text = entry.text ?? entry.image?.title ?? ""
-            return words.allSatisfy { text.localizedStandardContains($0) }
-        }
+        entries.filter { SearchMatcher.containsEveryWord(of: query, in: $0.text ?? $0.image?.title ?? "") }
     }
 
     func waitUntilSaved() async {

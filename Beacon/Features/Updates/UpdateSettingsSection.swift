@@ -79,7 +79,7 @@ struct UpdateSettingsSection: View {
         case .downloading:
             "Downloading the update…"
         case .ready:
-            "The update is downloaded and installs when Beacon relaunches."
+            updater.postponementMessage ?? "The update is downloaded and installs when Beacon relaunches."
         case .installed:
             "Relaunching Beacon…"
         case .failed(let message):

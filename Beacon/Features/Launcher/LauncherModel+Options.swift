@@ -29,14 +29,16 @@ extension LauncherModel {
                 ) + settingsOptions(forExtension: listing.id)
         case .clipboardEntry(let entry):
             ClipboardResults.options(for: entry)
+        case .vaultItem(let item):
+            VaultResults.options(for: item)
         case .terminal:
             terminalSession.map(TerminalResults.options) ?? favorite
         case .savedCommand(let command):
             favorite + SavedCommandResults.options(for: command)
-        case .saveCommand:
+        case .saveCommand, .saveVaultItemName:
             []
-        case .settings, .extensions, .clipboardHistory, .newSavedCommand, .copy, .reloadExchangeRates, .checkForUpdates,
-            .update:
+        case .settings, .extensions, .clipboardHistory, .vault, .newSavedCommand, .copy, .reloadExchangeRates,
+            .checkForUpdates, .update:
             favorite
         }
     }

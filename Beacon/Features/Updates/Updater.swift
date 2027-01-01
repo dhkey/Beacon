@@ -23,6 +23,7 @@ final class Updater {
     private(set) var phase = Phase.idle
     private(set) var isChecking = false
     private(set) var checkErrorMessage: String?
+    private(set) var postponementMessage: String?
     private(set) var lastCheckDate: Date?
     private(set) var hasUnseenUpdate = false
 
@@ -37,6 +38,7 @@ final class Updater {
 
     var onChange: (() -> Void)?
     var onUpdatePrepared: (() -> Void)?
+    var onWillInstallUpdate: (() throws -> Void)?
     var onDidInstallUpdate: ((VerifiedUpdate) -> Void)?
 
     let currentVersion: String
@@ -186,6 +188,14 @@ final class Updater {
 
     func installAndRelaunch(inBackground: Bool) {
         guard phase == .ready else { return }
+        do {
+            try onWillInstallUpdate?()
+            postponementMessage = nil
+        } catch {
+            postponementMessage = error.localizedDescription
+            onChange?()
+            return
+        }
         do {
             try installPreparedUpdate()
             try relaunch(inBackground: inBackground)

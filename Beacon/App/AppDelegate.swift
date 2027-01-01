@@ -79,7 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        guard !isDuplicateInstance else { return }
         dependencies.terminal.hangUp()
+        dependencies.vault.removeDecryptedFile()
     }
 
     func applicationDidResignActive(_ notification: Notification) {
@@ -125,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startServices() {
         dependencies.applications.refresh()
+        dependencies.vault.removeDecryptedFile()
         dependencies.extensions.loadInstalledExtensions()
         if !dependencies.setup.isNeeded {
             startOptionalServices()
@@ -141,7 +144,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if !DEBUG
         let updater = dependencies.updater
         Task { await updater.checkForUpdates() }
-        repeatEvery(Self.updateCheckInterval) { await updater.checkForUpdates() }
+        repeatEvery(Self.updateCheckInterval) { [weak self] in
+            await updater.checkForUpdates()
+            self?.installUpdateIfIdle()
+        }
         #endif
     }
 
@@ -160,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard dependencies.updater.automaticallyInstallsUpdates,
             !NSApp.isActive,
             !dependencies.terminal.isRunningProgram,
+            !dependencies.vault.isInUse,
             !NSApp.windows.contains(where: { $0 is FloatingPanel && $0.isVisible })
         else { return }
         dependencies.updater.installAndRelaunch(inBackground: true)

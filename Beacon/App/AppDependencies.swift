@@ -7,6 +7,7 @@ struct AppDependencies {
     let shortcuts: ShortcutSettings
     let applications: ApplicationIndex
     let clipboardHistory: ClipboardHistory
+    let vault: Vault
     let terminal: TerminalSession
     let extensions: ExtensionManager
     let updater: Updater
@@ -23,9 +24,26 @@ struct AppDependencies {
         #endif
     }
 
+    nonisolated static var dataDirectory: URL {
+        URL.applicationSupportDirectory.appending(path: directoryName, directoryHint: .isDirectory)
+    }
+
+    nonisolated static var temporaryDirectory: URL {
+        URL.temporaryDirectory.appending(path: directoryName, directoryHint: .isDirectory)
+    }
+
+    nonisolated private static var directoryName: String {
+        #if DEBUG
+        "Beacon/Debug"
+        #else
+        "Beacon"
+        #endif
+    }
+
     init(
         defaults: UserDefaults = .standard,
-        clipboardDirectory: URL = ClipboardStore.defaultDirectory,
+        dataDirectory: URL = Self.dataDirectory,
+        temporaryDirectory: URL = Self.temporaryDirectory,
         keychain: EncryptionKeychain = SystemEncryptionKeychain(service: keychainService),
         extensionsDirectory: URL = ExtensionManager.defaultDirectory,
         extensionSettingsDirectory: URL = ExtensionSettings.defaultDirectory,
@@ -35,14 +53,19 @@ struct AppDependencies {
         appearance = AppearanceSettings(defaults: defaults)
         shortcuts = ShortcutSettings(defaults: defaults)
         applications = ApplicationIndex()
-        let clipboardStore = ClipboardStore(directory: clipboardDirectory, keychain: keychain)
+        let clipboardStore = ClipboardStore(directory: dataDirectory, keychain: keychain)
         clipboardHistory = ClipboardHistory(store: clipboardStore, defaults: defaults)
+        let vaultStore = VaultStore(
+            directory: dataDirectory, temporaryDirectory: temporaryDirectory, keychain: keychain)
+        vault = Vault(store: vaultStore)
         terminal = TerminalSession()
         let extensionSettings = ExtensionSettings(directory: extensionSettingsDirectory, keychain: keychain)
         extensions = ExtensionManager(directory: extensionsDirectory, settings: extensionSettings)
         updater = Updater(defaults: defaults)
+        updater.onWillInstallUpdate = vaultStore.checkKeyAccess
         updater.onDidInstallUpdate = { update in
             clipboardStore.handOver(to: update)
+            vaultStore.handOver(to: update)
             extensionSettings.handOver(to: update)
         }
         loginItem = LoginItem(service: loginService)
@@ -57,6 +80,7 @@ struct AppDependencies {
             applications: applications,
             calculations: CalculationSearch(exchangeRates: ExchangeRates()),
             clipboardHistory: clipboardHistory,
+            vault: vault,
             terminal: terminal,
             savedCommands: SavedCommandsStore(defaults: defaults),
             extensions: extensions,
@@ -95,7 +119,8 @@ extension AppDependencies {
             .appending(path: "BeaconUITests-\(UUID().uuidString)", directoryHint: .isDirectory)
         return AppDependencies(
             defaults: defaults,
-            clipboardDirectory: temporaryDirectory,
+            dataDirectory: temporaryDirectory,
+            temporaryDirectory: temporaryDirectory.appending(path: "Temporary", directoryHint: .isDirectory),
             keychain: InMemoryEncryptionKeychain(),
             extensionsDirectory: environment["BEACON_UI_TEST_EXTENSIONS_DIRECTORY"]
                 .map { URL(filePath: $0, directoryHint: .isDirectory) }
