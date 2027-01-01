@@ -83,18 +83,25 @@ nonisolated struct ExtensionSender: Sendable {
 
     /// Sends the requests at the same time and waits until each has a response or an error, because scripts are
     /// synchronous. Never call it from the main actor or a task: the requests need a free thread to finish.
-    func waitForResponses(to requests: [ExtensionRequest], seconds: Double) throws -> [Result<Response, Error>] {
+    func waitForResponses(
+        to requests: [ExtensionRequest],
+        seconds: Double,
+        cancellation: ExtensionCancellation = ExtensionCancellation()
+    ) throws -> [Result<Response, Error>] {
+        try cancellation.check()
         guard seconds > 0 else {
             throw ExtensionError.request("The request was not sent, because the ones before it took too long.")
         }
         let results = Mutex<[Result<Response, Error>]>([])
         let isFinished = DispatchSemaphore(value: 0)
-        Task.detached(priority: .userInitiated) {
+        let task = Task.detached(priority: .userInitiated) {
             let received = await responses(to: requests, seconds: seconds)
             results.withLock { $0 = received }
             isFinished.signal()
         }
+        cancellation.stopWhenCancelled(task)
         isFinished.wait()
+        try cancellation.check()
         return results.withLock { $0 }
     }
 

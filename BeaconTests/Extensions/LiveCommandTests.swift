@@ -1,4 +1,5 @@
 import AppKit
+import Synchronization
 import Testing
 @testable import Beacon
 
@@ -148,6 +149,34 @@ struct LiveCommandTests {
         }
     }
 
+    @Test(.timeLimit(.minutes(1))) func newTextStopsTheRequestOfTheOldOne() async throws {
+        let manifest = ExtensionManifest.live(
+            settings: [.server], permissions: ExtensionPermissions(servers: ["api.example.com"], request: true)
+        )
+        let manager = try sandbox.installedManager(manifest, script: """
+            beacon.registerCommand("run", (query) => {
+              if (query === "slow") beacon.request("server");
+              return [{ title: query, action: { type: "close" } }];
+            });
+            """)
+        let installedExtension = try #require(manager.installedExtension(withID: "test"))
+        let session = ExtensionCommandSession(
+            command: installedExtension.manifest.commands[0], installedExtension: installedExtension, icon: nil
+        )
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [SilentServer.self]
+        let runner = ExtensionCommandRunner(extensions: manager, urlSession: URLSession(configuration: configuration))
+        var titles: [String] = []
+        runner.onFinish = { _, outcome in titles += (try? outcome.get().map(\.title)) ?? ["failed"] }
+
+        runner.runLive(session, query: "slow")
+        try await waitUntil { SilentServer.runningCount.withLock { $0 } == 1 }
+        runner.runLive(session, query: "fast")
+        try await waitUntil { SilentServer.runningCount.withLock { $0 } == 0 }
+        try await waitUntil { !titles.isEmpty }
+        #expect(titles == ["fast"])
+    }
+
     // MARK: - Helpers
 
     private nonisolated static func uniquePasteboard() -> NSPasteboard {
@@ -170,4 +199,13 @@ struct LiveCommandTests {
             workspace: workspace
         )
     }
+}
+
+private final class SilentServer: URLProtocol, @unchecked Sendable {
+    static let runningCount = Mutex(0)
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { Self.runningCount.withLock { $0 += 1 } }
+    override func stopLoading() { Self.runningCount.withLock { $0 -= 1 } }
 }

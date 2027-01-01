@@ -30,21 +30,32 @@ nonisolated enum ExtensionRuntime {
         in installedExtension: InstalledExtension,
         services: Services
     ) async -> Result<[ExtensionItem], Error> {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                // Without the pool, the script and its data could stay in memory until the thread ends.
-                let result = autoreleasepool {
-                    Result { try run(call, in: installedExtension, services: services) }
+        let cancellation = ExtensionCancellation()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    // Without the pool, the script and its data could stay in memory until the thread ends.
+                    let result = autoreleasepool {
+                        Result {
+                            try cancellation.check()
+                            return try run(
+                                call, in: installedExtension, services: services, cancellation: cancellation
+                            )
+                        }
+                    }
+                    continuation.resume(returning: result)
                 }
-                continuation.resume(returning: result)
             }
+        } onCancel: {
+            cancellation.cancel()
         }
     }
 
     private static func run(
         _ call: Call,
         in installedExtension: InstalledExtension,
-        services: Services
+        services: Services,
+        cancellation: ExtensionCancellation
     ) throws -> [ExtensionItem] {
         let source: String
         do {
@@ -57,7 +68,8 @@ nonisolated enum ExtensionRuntime {
             source: source,
             sourceURL: installedExtension.scriptURL,
             access: ExtensionAccess(permissions: installedExtension.permissions),
-            services: services
+            services: services,
+            cancellation: cancellation
         )
     }
 
@@ -67,7 +79,8 @@ nonisolated enum ExtensionRuntime {
         sourceURL: URL? = nil,
         access: ExtensionAccess,
         services: Services = Services(),
-        limits: Limits = Limits()
+        limits: Limits = Limits(),
+        cancellation: ExtensionCancellation = ExtensionCancellation()
     ) throws -> [ExtensionItem] {
         guard let context = JSContext(), limitExecutionTime(of: context, to: limits.seconds) else {
             throw ExtensionError.script("Could not create a JavaScript context.")
@@ -92,7 +105,9 @@ nonisolated enum ExtensionRuntime {
             commands.removeAll()
             actions.removeAll()
         }
-        let beacon = installAPI(in: context, access: access, services: services, limits: limits)
+        let beacon = installAPI(
+            in: context, access: access, services: services, limits: limits, cancellation: cancellation
+        )
         beacon.setObject(registerCommand, forKeyedSubscript: "registerCommand" as NSString)
         beacon.setObject(registerAction, forKeyedSubscript: "registerAction" as NSString)
 
@@ -155,7 +170,8 @@ nonisolated enum ExtensionRuntime {
         in context: JSContext,
         access: ExtensionAccess,
         services: Services,
-        limits: Limits
+        limits: Limits,
+        cancellation: ExtensionCancellation
     ) -> JSValue {
         let requestDeadline = Date(timeIntervalSinceNow: limits.requestSeconds)
         let beacon = JSValue(newObjectIn: context)!
@@ -189,7 +205,9 @@ nonisolated enum ExtensionRuntime {
             guard isPermitted, let sender = services.sender else {
                 throw ExtensionError.notPermitted("send data")
             }
-            return try sender.waitForResponses(to: makeRequests(), seconds: requestDeadline.timeIntervalSinceNow)
+            return try sender.waitForResponses(
+                to: makeRequests(), seconds: requestDeadline.timeIntervalSinceNow, cancellation: cancellation
+            )
         }
         let post: @convention(block) (String, JSValue) -> Any = { settingID, body in
             throwingToScript {

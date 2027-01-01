@@ -8,6 +8,7 @@ final class ExtensionCommandRunner {
     var onFinish: ((ExtensionCommandSession, Outcome) -> Void)?
 
     private let extensions: ExtensionManager
+    private let urlSession: URLSession
     private var liveRun: Task<Void, Never>?
     private var runningActions: Set<Action> = []
     /// The action whose outcome the person waits for, and the session that shows it.
@@ -19,8 +20,9 @@ final class ExtensionCommandRunner {
         let argument: String?
     }
 
-    init(extensions: ExtensionManager) {
+    init(extensions: ExtensionManager, urlSession: URLSession = ExtensionSender.privateSession) {
         self.extensions = extensions
+        self.urlSession = urlSession
     }
 
     func run(_ session: ExtensionCommandSession) {
@@ -87,7 +89,7 @@ final class ExtensionCommandRunner {
             of: [ExtensionItem].self, bufferingPolicy: .bufferingNewest(1)
         )
         let services = ExtensionRuntime.Services(
-            sender: .sending(with: installedExtension.settings, values: values),
+            sender: .sending(with: installedExtension.settings, values: values, session: urlSession),
             storage: extensions.storage(ofExtension: installedExtension.id),
             textSettings: values.filter { textIDs.contains($0.key) },
             show: { continuation.yield($0) }
@@ -96,9 +98,13 @@ final class ExtensionCommandRunner {
             defer { continuation.finish() }
             return await ExtensionRuntime.run(call, in: installedExtension, services: services)
         }
-        for await items in shownItems {
-            onShow(items)
+        return await withTaskCancellationHandler {
+            for await items in shownItems {
+                onShow(items)
+            }
+            return await run.value
+        } onCancel: {
+            run.cancel()
         }
-        return await run.value
     }
 }

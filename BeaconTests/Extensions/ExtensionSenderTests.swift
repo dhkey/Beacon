@@ -261,6 +261,43 @@ struct ExtensionSenderTests {
         #expect(requests.withLock { $0 } == 0)
     }
 
+    @Test(.timeLimit(.minutes(1))) func cancelledRunsStopTheirRequestsAndSendNoMore() async throws {
+        let sandbox = try ExtensionSandbox()
+        let manifest = ExtensionManifest.live(
+            settings: [.server], permissions: ExtensionPermissions(servers: ["api.example.com"], request: true)
+        )
+        let manager = try await sandbox.installedManager(manifest, script: """
+            beacon.registerCommand("run", () => {
+              try {
+                beacon.requestAll([{ setting: "server", path: "a" }, { setting: "server", path: "b" }]);
+              } catch {}
+              return [{ title: beacon.request("server", { path: "c" }).text, action: { type: "close" } }];
+            });
+            """)
+        let installedExtension = try #require(await manager.installedExtension(withID: "test"))
+        let started = Mutex<[String]>([])
+        let stopped = Mutex(0)
+        let sender = ExtensionSender { request in
+            started.withLock { $0.append(request.path) }
+            defer { stopped.withLock { $0 += 1 } }
+            try await Task.sleep(for: .seconds(600))
+            return .init(status: 200, text: "")
+        }
+
+        let run = Task {
+            await ExtensionRuntime.run(
+                .command("run", query: ""), in: installedExtension, services: .init(sender: sender)
+            )
+        }
+        while started.withLock({ $0.count }) < 2 { try await Task.sleep(for: .milliseconds(1)) }
+        run.cancel()
+
+        let outcome = await run.value
+        #expect(throws: ExtensionError.self) { try outcome.get() }
+        #expect(started.withLock { $0.sorted() } == ["a", "b"])
+        #expect(stopped.withLock { $0 } == 2)
+    }
+
     @Test func requestsLeaveNothingOnTheMac() {
         let configuration = ExtensionSender.privateSession.configuration
         #expect(configuration.urlCache == nil)
