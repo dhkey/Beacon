@@ -4,6 +4,7 @@ nonisolated struct SearchMatch: Comparable {
     /// From the worst to the best.
     enum Kind: Int {
         case scatteredLetters
+        case alternative
         case words
         case substring
         /// A word of the title starts with the query, or the query is the first letters of the title's words.
@@ -13,10 +14,15 @@ nonisolated struct SearchMatch: Comparable {
     }
 
     let kind: Kind
+    var alternativeKind: Kind?
     var closeness = 0
 
     static func < (lhs: SearchMatch, rhs: SearchMatch) -> Bool {
-        (lhs.kind.rawValue, lhs.closeness) < (rhs.kind.rawValue, rhs.closeness)
+        lhs.rank < rhs.rank
+    }
+
+    private var rank: (Int, Int, Int) {
+        (kind.rawValue, alternativeKind?.rawValue ?? 0, closeness)
     }
 }
 
@@ -30,45 +36,49 @@ nonisolated enum SearchMatcher {
             .lowercased()
     }
 
-    static func match(query: String, title: String, subtitle: String = "") -> SearchMatch? {
-        let normalizedTitle = normalized(title)
-        if normalizedTitle == query { return SearchMatch(kind: .exact) }
-        if normalizedTitle.hasPrefix(query) {
-            return SearchMatch(kind: .prefix, closeness: -normalizedTitle.count)
-        }
-        if let wordIndex = indexOfWord(startingWith: query, in: title) {
-            return SearchMatch(kind: .wordStart, closeness: -wordIndex)
-        }
-        if let range = normalizedTitle.range(of: query) {
-            let position = normalizedTitle.distance(from: normalizedTitle.startIndex, to: range.lowerBound)
+    static func match(
+        query: String,
+        alternatives: [String] = [],
+        title: String,
+        subtitle: String = ""
+    ) -> SearchMatch? {
+        let title = SearchableTitle(title)
+        let directMatch = directMatch(query: query, title: title, subtitle: subtitle)
+        if let directMatch, directMatch.kind != .scatteredLetters { return directMatch }
+
+        return
+            alternatives
+            .compactMap { leadingMatch(query: $0, title: title) }
+            .max()
+            .map { SearchMatch(kind: .alternative, alternativeKind: $0.kind, closeness: $0.closeness) }
+            ?? directMatch
+    }
+
+    private static func directMatch(query: String, title: SearchableTitle, subtitle: String) -> SearchMatch? {
+        if let match = leadingMatch(query: query, title: title) { return match }
+        if let range = title.normalized.range(of: query) {
+            let position = title.normalized.distance(from: title.normalized.startIndex, to: range.lowerBound)
             return SearchMatch(kind: .substring, closeness: -position)
         }
 
         let normalizedSubtitle = normalized(subtitle)
         if query.split(whereSeparator: \.isWhitespace).allSatisfy({
-            normalizedTitle.contains($0) || normalizedSubtitle.contains($0)
+            title.normalized.contains($0) || normalizedSubtitle.contains($0)
         }) {
             return SearchMatch(kind: .words)
         }
-        return scatteredLettersCloseness(of: query, in: normalizedTitle)
+        return scatteredLettersCloseness(of: query, in: title.normalized)
             .map { SearchMatch(kind: .scatteredLetters, closeness: $0) }
     }
 
-    private static func indexOfWord(startingWith query: String, in title: String) -> Int? {
-        let wordStarts = wordStarts(in: title)
-        if normalized(String(wordStarts.map { title[$0] })).hasPrefix(query) { return 0 }
-        return wordStarts.firstIndex { normalized(String(title[$0...])).hasPrefix(query) }
-    }
-
-    private static func wordStarts(in title: String) -> [String.Index] {
-        var previous: Character?
-        return title.indices.filter { index in
-            let character = title[index]
-            defer { previous = character }
-            guard character.isLetter || character.isNumber else { return false }
-            guard let previous, previous.isLetter || previous.isNumber else { return true }
-            return character.isUppercase && !previous.isUppercase
+    private static func leadingMatch(query: String, title: SearchableTitle) -> SearchMatch? {
+        if title.normalized == query { return SearchMatch(kind: .exact) }
+        if title.normalized.hasPrefix(query) {
+            return SearchMatch(kind: .prefix, closeness: -title.normalized.count)
         }
+        if title.initials.hasPrefix(query) { return SearchMatch(kind: .wordStart) }
+        return title.textsFromWordStarts.firstIndex { $0.hasPrefix(query) }
+            .map { SearchMatch(kind: .wordStart, closeness: -$0) }
     }
 
     private static func scatteredLettersCloseness(of query: String, in title: String) -> Int? {
@@ -87,6 +97,31 @@ nonisolated enum SearchMatcher {
     }
 }
 
+/// Folding a title is slow, so it is done once for the query and all its alternatives.
+private nonisolated struct SearchableTitle {
+    let normalized: String
+    let initials: String
+    let textsFromWordStarts: [String]
+
+    init(_ title: String) {
+        let wordStarts = Self.wordStarts(in: title)
+        normalized = SearchMatcher.normalized(title)
+        initials = SearchMatcher.normalized(String(wordStarts.map { title[$0] }))
+        textsFromWordStarts = wordStarts.map { SearchMatcher.normalized(String(title[$0...])) }
+    }
+
+    private static func wordStarts(in title: String) -> [String.Index] {
+        var previous: Character?
+        return title.indices.filter { index in
+            let character = title[index]
+            defer { previous = character }
+            guard character.isLetter || character.isNumber else { return false }
+            guard let previous, previous.isLetter || previous.isNumber else { return true }
+            return character.isUppercase && !previous.isUppercase
+        }
+    }
+}
+
 extension SearchMatcher {
     private typealias RankedResult = (index: Int, result: LauncherResult, match: SearchMatch)
 
@@ -101,16 +136,23 @@ extension SearchMatcher {
     }
 
     @MainActor static func filtered(_ results: [LauncherResult], by query: String) -> [LauncherResult] {
-        guard !query.isEmpty else { return results }
+        guard !normalized(query).isEmpty else { return results }
         return matches(in: results, for: query)
             .sorted { $0.match == $1.match ? $0.index < $1.index : $0.match > $1.match }
             .map(\.result)
     }
 
     @MainActor private static func matches(in results: [LauncherResult], for query: String) -> [RankedResult] {
-        results.enumerated().compactMap { index, result in
-            match(query: query, title: result.title, subtitle: result.searchableSubtitle)
-                .map { (index, result, $0) }
+        let normalizedQuery = normalized(query)
+        let alternatives = QueryAlternatives.alternatives(for: query)
+        return results.enumerated().compactMap { index, result in
+            match(
+                query: normalizedQuery,
+                alternatives: alternatives,
+                title: result.title,
+                subtitle: result.searchableSubtitle
+            )
+            .map { (index, result, $0) }
         }
     }
 }

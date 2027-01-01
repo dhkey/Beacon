@@ -41,14 +41,13 @@ final class LauncherSearch {
     }
 
     func results(on page: LauncherPage, for query: String) -> [LauncherResult] {
-        let normalizedQuery = SearchMatcher.normalized(query)
-        return switch page {
+        switch page {
         case .home:
-            normalizedQuery.isEmpty ? favoriteResults() : matchingResults(for: query)
+            SearchMatcher.normalized(query).isEmpty ? favoriteResults() : matchingResults(for: query)
         case .extensionCommand(let session):
-            session.isLive ? session.items : SearchMatcher.filtered(session.items, by: normalizedQuery)
+            session.isLive ? session.items : SearchMatcher.filtered(session.items, by: query)
         case .extensions:
-            SearchMatcher.filtered(extensionListings, by: normalizedQuery)
+            SearchMatcher.filtered(extensionListings, by: query)
         case .clipboardHistory:
             clipboardHistory.entries(matching: query).map(clipboardResults.result)
         case .terminal:
@@ -70,7 +69,7 @@ final class LauncherSearch {
     }
 
     private func matchingResults(for query: String) -> [LauncherResult] {
-        let matches = SearchMatcher.bestMatches(in: searchableResults(), for: SearchMatcher.normalized(query))
+        let matches = SearchMatcher.bestMatches(in: searchableResults(), for: query)
         return [calculations.result(for: query)].compactMap(\.self)
             + matches.prefix(Self.maximumMatchCount)
             + [LauncherResult.webSearch(for: query)].compactMap(\.self)
