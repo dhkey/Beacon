@@ -109,6 +109,26 @@ struct CalculatorTests {
         #expect(czech?.target == "CZK")
     }
 
+    @Test func namesOfOtherLanguagesAreInTheApp() {
+        #expect(!CurrencyNameTable(resource: "CurrencyPhrases").weights(of: "доллар сша").isEmpty)
+        #expect(!CurrencyNameTable(resource: "CurrencyWords").weights(of: "dolar").isEmpty)
+    }
+
+    @Test func currencyNameTableFindsNamesAndPrefixes() {
+        let names = ["euro": ["EUR": 3], "euros": ["EUR": 1], "евро": ["EUR": 2, "BGN": 1], "a": ["USD": 12]]
+        let table = CurrencyNameTable(lines: CurrencyNameTable.lines(for: names))
+
+        for (name, weights) in names {
+            #expect(table.weights(of: name) == weights)
+        }
+        for name in ["", "0", "eur", "eurosx", "я"] {
+            #expect(table.weights(of: name).isEmpty)
+        }
+        #expect(table.names(withPrefix: "euro") == ["euro": ["EUR": 3], "euros": ["EUR": 1]])
+        #expect(table.names(withPrefix: "я").isEmpty)
+        #expect(CurrencyNameTable(lines: Data()).weights(of: "euro").isEmpty)
+    }
+
     @Test func conversionWithoutTargetUsesTheLocalCurrency() {
         #expect(
             conversion(of: "100 eur", localCurrency: "CZK")

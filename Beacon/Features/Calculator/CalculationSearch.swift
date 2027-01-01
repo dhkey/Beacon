@@ -95,7 +95,7 @@ final class CalculationSearch {
         )
     }
 
-    /// Building the names of every currency in every language is slow, so it waits for the first conversion.
+    /// Formatting the plural names of every currency is slow, so it waits for the first conversion.
     private func loadCurrencyNames() {
         guard !isLoadingCurrencyNames else { return }
         isLoadingCurrencyNames = true
