@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.18.0](https://github.com/dhkey/Beacon/compare/v1.17.0...v1.18.0) (2026-12-29)
+
+
+### Features
+
+* **extensions:** add progress, parallel requests, default addresses ([#63](https://github.com/dhkey/Beacon/issues/63)) ([813b3a3](https://github.com/dhkey/Beacon/commit/813b3a3134111d5f8d712ffbc426f968d8bf42c9))
+
+
+### Bug Fixes
+
+* **extensions:** show where extensions send requests ([#62](https://github.com/dhkey/Beacon/issues/62)) ([91d2f83](https://github.com/dhkey/Beacon/commit/91d2f83202ac8b5f72d37c725078af6880e57d5a))
+* **launcher:** stop the results from scrolling under the pointer ([#60](https://github.com/dhkey/Beacon/issues/60)) ([764cbc4](https://github.com/dhkey/Beacon/commit/764cbc40e82b365c3bdb79a174af51706940418b))
+
 ## [1.17.0](https://github.com/dhkey/Beacon/compare/v1.16.0...v1.17.0) (2026-12-27)
 
 
