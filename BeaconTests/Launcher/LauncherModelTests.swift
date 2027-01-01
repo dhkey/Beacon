@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import Beacon
 
@@ -216,6 +216,23 @@ struct LauncherModelTests {
 
         model.runSelected()
         #expect(workspace.openedURLs == [URL(string: "https://www.google.com/search?q=zebra%20crossing")!])
+    }
+
+    @Test func queryInTheWrongLayoutFindsTheApplicationAndSearchesTheWebForTheOriginalText() async throws {
+        let applications = ApplicationIndex(
+            discoverApplications: { [InstalledApplication(url: URL(filePath: "/Applications/Telegram.app"))] },
+            loadIcon: { _ in NSImage() }
+        )
+        let model = LauncherModel(defaults: isolatedDefaults(named: #function), applications: applications)
+        applications.refresh()
+        try await waitUntil { !applications.applications.isEmpty }
+
+        model.query = "ntktuhfv"
+
+        #expect(model.results.first?.title == "Telegram")
+        #expect(model.results.last?.id == LauncherResultID.webSearch)
+        #expect(model.results.last?.title.contains("ntktuhfv") == true)
+        #expect(model.results.last?.target == .url(URL(string: "https://www.google.com/search?q=ntktuhfv")!))
     }
 
     // MARK: - Helpers
