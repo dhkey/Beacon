@@ -3,6 +3,11 @@ import Foundation
 nonisolated enum QueryAlternatives {
     private static let minimumLength = 3
 
+    private static let minimumPhoneticKeyLength = 3
+    private static let minimumConsonantCount = 2
+    /// Every ordinary Latin query also has a reading in Cyrillic, so a short one would match by chance.
+    private static let minimumConsonantCountOnLatinKeys = 3
+
     private static let latinKeys = #"`qwertyuiop[]asdfghjkl;'zxcvbnm,.\~{}:"<>"#
     private static let russianLetters = letters(onKeys: #"ёйцукенгшщзхъфывапролджэячсмитьбю\ёхъжэбю"#)
     private static let ukrainianLetters = letters(onKeys: #"ёйцукенгшщзхїфівапролджєячсмитьбюґёхїжєбю"#)
@@ -35,6 +40,26 @@ nonisolated enum QueryAlternatives {
             guard reading.count >= minimumLength, reading != normalizedQuery, !alternatives.contains(reading)
             else { return }
             alternatives.append(reading)
+        }
+    }
+
+    static func phoneticKeys(for query: String) -> [PhoneticKey] {
+        guard SearchMatcher.normalized(query).count >= minimumLength else { return [] }
+
+        let typed = query.lowercased()
+        let isCyrillic = typed.unicodeScalars.contains { ("\u{400}"..."\u{52F}").contains($0) }
+        let readings =
+            isCyrillic ? [typed] : [replacing(typed, with: russianLetters), replacing(typed, with: ukrainianLetters)]
+        let minimumConsonantCount = isCyrillic ? minimumConsonantCount : minimumConsonantCountOnLatinKeys
+
+        return readings.reduce(into: []) { keys, reading in
+            // As "h", х would merge with the letter before it into "ph" or "sh".
+            let latin = SearchMatcher.normalized(transliterated(reading.replacingOccurrences(of: "х", with: "kh")))
+            let key = PhoneticKey(words: latin.split(whereSeparator: \.isWhitespace).map(\.utf8))
+            guard key.sounds.count >= minimumPhoneticKeyLength, key.consonantCount >= minimumConsonantCount,
+                !keys.contains(key)
+            else { return }
+            keys.append(key)
         }
     }
 

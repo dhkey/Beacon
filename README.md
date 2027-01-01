@@ -34,7 +34,7 @@ Open Beacon from anywhere with a global keyboard shortcut, search installed apps
 
 | Feature | What it does |
 | --- | --- |
-| 🔎 **Search** | Fuzzy matching across system and user applications, including Finder and the utilities of macOS, that ignores case and diacritics and understands Russian and Ukrainian text typed in the wrong keyboard layout or in Cyrillic, such as `ntktuhfv` or `телеграм` for Telegram, with web search as a fallback |
+| 🔎 **Search** | Fuzzy matching across system and user applications, including Finder and the utilities of macOS, that ignores case and diacritics and understands Russian and Ukrainian text typed in the wrong keyboard layout or in Cyrillic, such as `ntktuhfv` or `телеграм` for Telegram, or spelled the way a name sounds, such as `хром` for Chrome, with web search as a fallback |
 | 🧮 **[Calculator](#calculator-and-currencies)** | Arithmetic and currency conversion, such as `2+2` or `2$ in uah`, in many languages |
 | 📋&nbsp;**[Clipboard&nbsp;history](#clipboard-history)** | The last 100 texts and images you copied, encrypted on your Mac |
 | 💻 **[Quick&nbsp;terminal](#quick-terminal)** | Type `>` to use your shell with its completion and aliases, or programs such as vim, right in the launcher |

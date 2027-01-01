@@ -64,12 +64,12 @@ struct SearchMatcherTests {
         let applications = [
             "Calendar", "Notes", "Notes Exporter", "Podcasts", "Quick Notes", "System Settings",
             "Visual Studio Code", "VPN Proxy Master", "Xcode"
-        ].map(application)
+        ].map(Self.application)
         #expect(SearchMatcher.bestMatches(in: applications, for: query).map(\.title) == expected)
     }
 
     @Test @MainActor func tiesAreAlphabeticalOrKeepTheOriginalOrder() {
-        let applications = ["System Settings", "Beacon Settings"].map(application)
+        let applications = ["System Settings", "Beacon Settings"].map(Self.application)
         #expect(
             SearchMatcher.bestMatches(in: applications, for: "set").map(\.title)
                 == ["Beacon Settings", "System Settings"])
@@ -79,13 +79,13 @@ struct SearchMatcherTests {
 
     @Test(arguments: ["ntktuhfv", "еудупкфь", "телеграм", "NTKTUHFV", "Телеграм"])
     @MainActor func otherReadingsOfTheQueryFindTheTitle(query: String) {
-        let applications = ["Calendar", "Telegram", "Notes"].map(application)
+        let applications = ["Calendar", "Telegram", "Notes"].map(Self.application)
         #expect(SearchMatcher.bestMatches(in: applications, for: query).map(\.title) == ["Telegram"])
         #expect(SearchMatcher.filtered(applications, by: query).map(\.title) == ["Telegram"])
     }
 
     @Test @MainActor func latinKeysFindACyrillicTitle() {
-        let applications = ["Calendar", "Мой Текст"].map(application)
+        let applications = ["Calendar", "Мой Текст"].map(Self.application)
         #expect(SearchMatcher.bestMatches(in: applications, for: "ntrcn").map(\.title) == ["Мой Текст"])
     }
 
@@ -119,8 +119,78 @@ struct SearchMatcherTests {
                 == .scatteredLetters)
     }
 
+    @Test(arguments: [
+        ("хром", "Google Chrome"), ("гугл хром", "Google Chrome"), ("слак", "Slack"), ("дискорд", "Discord"),
+        ("калькулятор", "Calculator"), ("спотифай", "Spotify"), ("файрфокс", "Firefox"), ("ютуб", "YouTube"),
+        ("ватсап", "WhatsApp"), ("вотсап", "WhatsApp"), ("докер", "Docker"), ("ноушен", "Notion"),
+        ("фотошоп", "Photoshop"), ("аутлук", "Microsoft Outlook"), ("тимс", "Microsoft Teams"),
+        ("фейстайм", "FaceTime"), ("клод", "Claude"), ("джемини", "Gemini"), ("чат", "ChatGPT"), ("зум", "Zoom"),
+        ("айтерм", "iTerm"), ("рейкаст", "Raycast"), ("сафари", "Safari"), ("хро", "Google Chrome"),
+        ("диск", "Discord"), ("споти", "Spotify"), ("[hjv", "Google Chrome"), ("ckfr", "Slack"),
+        ("lbcrjhl", "Discord")
+    ])
+    @MainActor func cyrillicQueryFindsTheNameThatSoundsLikeIt(query: String, title: String) {
+        #expect(SearchMatcher.bestMatches(in: Self.realisticApplications, for: query).map(\.title) == [title])
+    }
+
+    @Test(arguments: [
+        ("дайректори", "Directory Utility"), ("вайршарк", "Wireshark"), ("клипхаб", "ClipHub"),
+        ("гитхаб", "GitHub Desktop"), ("имейл", "E-mail"), ("pokémon гоу", "Pokémon GO")
+    ])
+    func phoneticKeysFollowTheSpellingOfTheTitle(query: String, title: String) {
+        #expect(phoneticMatch(query, title: title) != nil)
+    }
+
+    @Test(arguments: ["привет", "погода", "спасибо", "перевод", "ghbdtn", "gjujlf"])
+    @MainActor func unrelatedCyrillicWordFindsNothing(query: String) {
+        #expect(SearchMatcher.bestMatches(in: Self.realisticApplications, for: query).isEmpty)
+    }
+
+    @Test(arguments: [
+        "vsc", "code", "notes", "set", "mail", "cat", "chrome", "krom", "diskord", "slak", "music", "calendar",
+        "system settings", "term", "photo"
+    ])
+    @MainActor func phoneticsDoNotChangeTheMatchesOfALatinQuery(query: String) {
+        let phoneticKeys = QueryAlternatives.phoneticKeys(for: query)
+        let alternatives = QueryAlternatives.alternatives(for: query)
+        for title in Self.realisticApplications.map(\.title) {
+            #expect(
+                SearchMatcher.match(query: query, alternatives: alternatives, phoneticKeys: phoneticKeys, title: title)
+                    == SearchMatcher.match(query: query, alternatives: alternatives, title: title))
+        }
+    }
+
+    @Test func phoneticKeysMatchOnlyTheStartOfTheTitleOrItsWords() {
+        #expect(phoneticMatch("код", title: "Code")?.alternativeKind == .exact)
+        #expect(phoneticMatch("код", title: "Code Runner")?.alternativeKind == .prefix)
+        #expect(phoneticMatch("код", title: "Visual Studio Code")?.alternativeKind == .wordStart)
+        #expect(phoneticMatch("код", title: "Xcode") == nil)
+        #expect(phoneticMatch("апп", title: "WhatsApp Pro") == nil)
+    }
+
+    @Test func phoneticMatchesRankBetweenAlternativesAndScatteredLetters() {
+        let exact = SearchMatch(kind: .phonetic, alternativeKind: .exact)
+        let prefix = SearchMatch(kind: .phonetic, alternativeKind: .prefix, closeness: -100)
+        let wordStart = SearchMatch(kind: .phonetic, alternativeKind: .wordStart)
+        #expect(SearchMatch(kind: .alternative, alternativeKind: .wordStart, closeness: -100) > exact)
+        #expect(exact > prefix)
+        #expect(prefix > wordStart)
+        #expect(wordStart > SearchMatch(kind: .scatteredLetters, closeness: 500))
+    }
+
+    @Test func phoneticMatchIsUsedOnlyWithoutABetterOne() {
+        let keys = QueryAlternatives.phoneticKeys(for: "код")
+        func kind(query: String, alternatives: [String] = []) -> SearchMatch.Kind? {
+            SearchMatcher.match(query: query, alternatives: alternatives, phoneticKeys: keys, title: "Code Runner")?
+                .kind
+        }
+        #expect(kind(query: "ode") == .substring)
+        #expect(kind(query: "###", alternatives: ["runner"]) == .alternative)
+        #expect(kind(query: "cdr") == .phonetic)
+    }
+
     @Test @MainActor func blankQueryFiltersNothing() {
-        let applications = ["System Settings", "Beacon Settings"].map(application)
+        let applications = ["System Settings", "Beacon Settings"].map(Self.application)
         #expect(SearchMatcher.filtered(applications, by: " \n") == applications)
     }
 
@@ -128,7 +198,18 @@ struct SearchMatcherTests {
         SearchMatcher.match(query: "###", alternatives: [alternative], title: title, subtitle: subtitle)
     }
 
-    @MainActor private func application(named name: String) -> LauncherResult {
+    private func phoneticMatch(_ query: String, title: String) -> SearchMatch? {
+        SearchMatcher.match(query: "###", phoneticKeys: QueryAlternatives.phoneticKeys(for: query), title: title)
+    }
+
+    @MainActor private static let realisticApplications = [
+        "App Store", "Calculator", "Calendar", "ChatGPT", "Claude", "Discord", "Docker", "FaceTime", "Firefox",
+        "Gemini", "Google Chrome", "iTerm", "Mail", "Microsoft Outlook", "Microsoft Teams", "Music", "Notes", "Notion",
+        "Photoshop", "Podcasts", "Raycast", "Safari", "Slack", "Spotify", "System Settings", "Telegram",
+        "Visual Studio Code", "WhatsApp", "Xcode", "YouTube", "Zoom"
+    ].map(application)
+
+    @MainActor private static func application(named name: String) -> LauncherResult {
         let url = URL(filePath: "/Applications/\(name).app")
         return .application(IndexedApplication(InstalledApplication(url: url), icon: nil))
     }
