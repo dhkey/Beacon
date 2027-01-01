@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.19.0](https://github.com/dhkey/Beacon/compare/v1.18.0...v1.19.0) (2027-01-01)
+
+
+### Features
+
+* **search:** find applications by how their names sound in Cyrillic ([#71](https://github.com/dhkey/Beacon/issues/71)) ([f20e081](https://github.com/dhkey/Beacon/commit/f20e081fd5758296401da57e4505078baea968a3))
+* **search:** find results typed in the wrong keyboard layout ([#70](https://github.com/dhkey/Beacon/issues/70)) ([53bf515](https://github.com/dhkey/Beacon/commit/53bf51567638479c577f6d1f50e11659aeec65b3))
+* **vault:** keep media dropped on the launcher encrypted ([#72](https://github.com/dhkey/Beacon/issues/72)) ([4566a20](https://github.com/dhkey/Beacon/commit/4566a203c9afd8bbd8a00d591d503a39f1c20c4b))
+
+
+### Bug Fixes
+
+* **shortcuts:** move from settings button to first result on down arrow ([#67](https://github.com/dhkey/Beacon/issues/67)) ([e91be4b](https://github.com/dhkey/Beacon/commit/e91be4b9d8585370d7308a778753bdd9c980176c))
+
 ## [1.18.0](https://github.com/dhkey/Beacon/compare/v1.17.0...v1.18.0) (2026-12-29)
 
 
