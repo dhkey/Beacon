@@ -94,7 +94,12 @@ struct CalculatorTests {
             ("100 lira in usd", 100, "TRY", "USD"),
             ("100 zł in eur", 100, "PLN", "EUR"),
             ("100 Kč in ₴", 100, "CZK", "UAH"),
-            ("100 ¥ in $", 100, "JPY", "USD")
+            ("100 ¥ in $", 100, "JPY", "USD"),
+            ("US$100 in eur", 100, "USD", "EUR"),
+            ("100 юаней в usd", 100, "CNY", "USD"),
+            ("100 иен в usd", 100, "JPY", "USD"),
+            ("100 юанів в usd", 100, "CNY", "USD"),
+            ("100 korun in usd", 100, "CZK", "USD")
         ]
         for (query, amount, source, target) in cases {
             let expected = CurrencyConversion(amount: amount, source: source, target: target)
@@ -116,6 +121,8 @@ struct CalculatorTests {
         #expect(swedish?.source == "SEK")
         #expect(norwegian?.source == "NOK")
         #expect(czech?.target == "CZK")
+        #expect(conversion(of: "100 $ in eur", localCurrency: "UYU")?.source == "UYU")
+        #expect(conversion(of: "100 koruny in usd", localCurrency: "EUR")?.source == "CZK")
     }
 
     @Test func conversionWithoutTargetUsesTheLocalCurrency() {

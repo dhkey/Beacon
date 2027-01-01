@@ -8,13 +8,17 @@ nonisolated struct CurrencyNames: Sendable {
     private static let colloquialNames = [
         "buck": "USD", "bucks": "USD", "бакс": "USD", "ドル": "USD", "달러": "USD",
         "quid": "GBP", "грн": "UAH", "lei": "RON", "reais": "BRL", "円": "JPY", "元": "CNY", "块": "CNY", "원": "KRW",
-        "bitcoin": "BTC", "₿": "BTC", "ethereum": "ETH", "ether": "ETH"
+        "koruny": "CZK", "korun": "CZK", "bitcoin": "BTC", "₿": "BTC", "ethereum": "ETH", "ether": "ETH"
     ]
 
     private static let symbols = [
-        "$": ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "TWD", "MXN", "ARS", "CLP", "COP"],
-        "£": ["GBP", "EGP"], "¥": ["JPY", "CNY"], "kr": ["SEK", "NOK", "DKK", "ISK"],
-        "zł": ["PLN"], "Kč": ["CZK"], "Ft": ["HUF"], "лв": ["BGN"], "Br": ["BYN"], "₽": ["RUB"], "₴": ["UAH"],
+        "$": [
+            "USD", "CAD", "AUD", "NZD", "HKD", "SGD", "TWD", "MXN", "ARS", "CLP", "COP", "UYU", "JMD", "TTD", "BBD",
+            "BSD", "BZD", "XCD", "FJD", "NAD", "GYD", "KYD", "BMD", "BND", "LRD", "SRD", "SBD", "CUP"
+        ],
+        "£": ["GBP", "EGP", "FKP", "GIP", "SHP", "SSP"], "Rs": ["INR", "PKR", "LKR", "NPR", "MUR"],
+        "¥": ["JPY", "CNY"], "kr": ["SEK", "NOK", "DKK", "ISK"],
+        "zł": ["PLN"], "Kč": ["CZK"], "Ft": ["HUF"], "лв": ["BGN"], "Br": ["BYN", "ETB"], "₽": ["RUB"], "₴": ["UAH"],
         "₺": ["TRY"], "₸": ["KZT"], "₾": ["GEL"], "฿": ["THB"], "₦": ["NGN"], "Rp": ["IDR"], "RM": ["MYR"], "S/": ["PEN"]
     ]
 
@@ -44,8 +48,7 @@ nonisolated struct CurrencyNames: Sendable {
 
     init(preferredLanguages: [String]) {
         let codes = Locale.commonISOCurrencyCodes
-        addNames(of: codes, in: Set(preferredLanguages + Self.commonLanguages))
-        addPluralNamesAndSymbols(of: codes, in: Set(preferredLanguages + ["en"]))
+        addNamesAndSymbols(of: codes, in: Set(preferredLanguages + Self.commonLanguages))
         for (symbol, codes) in Self.symbols {
             for code in codes {
                 add(symbol: symbol, for: code)
@@ -108,25 +111,16 @@ nonisolated struct CurrencyNames: Sendable {
             && query.contains { $0.isLetter || $0.isCurrencySymbol }
     }
 
-    private mutating func addNames(of codes: [String], in languages: Set<String>) {
-        for language in languages {
-            let locale = Locale(identifier: language)
-            for code in codes {
-                if let name = locale.localizedString(forCurrencyCode: code) {
-                    add(name: name, for: code)
-                }
-            }
-        }
-    }
-
-    /// Only for a few languages, because loading the plural forms of every language takes seconds.
-    private mutating func addPluralNamesAndSymbols(of codes: [String], in languages: Set<String>) {
+    private mutating func addNamesAndSymbols(of codes: [String], in languages: Set<String>) {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
         for language in languages {
             let locale = Locale(identifier: language)
             formatter.locale = locale
             for code in codes {
+                if let name = locale.localizedString(forCurrencyCode: code) {
+                    add(name: name, for: code)
+                }
                 for count in [1, 2, 5] {
                     let name = Decimal(count).formatted(
                         .currency(code: code).presentation(.fullName).precision(.fractionLength(0)).locale(locale)
