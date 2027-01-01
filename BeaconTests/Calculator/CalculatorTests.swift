@@ -99,7 +99,8 @@ struct CalculatorTests {
             ("100 юаней в usd", 100, "CNY", "USD"),
             ("100 иен в usd", 100, "JPY", "USD"),
             ("100 юанів в usd", 100, "CNY", "USD"),
-            ("100 korun in usd", 100, "CZK", "USD")
+            ("100 korun in usd", 100, "CZK", "USD"),
+            ("100 rial in usd", 100, "IRR", "USD")
         ]
         for (query, amount, source, target) in cases {
             let expected = CurrencyConversion(amount: amount, source: source, target: target)

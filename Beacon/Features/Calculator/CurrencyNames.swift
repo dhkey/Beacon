@@ -31,7 +31,7 @@ nonisolated struct CurrencyNames: Sendable {
         "USD", "EUR", "GBP", "JPY", "CNY", "CHF", "CAD", "AUD", "NZD", "HKD", "SGD", "SEK", "NOK", "DKK",
         "KRW", "INR", "RUB", "UAH", "PLN", "CZK", "HUF", "RON", "BGN", "ISK", "TRY", "ILS", "AED", "SAR",
         "BRL", "MXN", "ARS", "CLP", "COP", "PEN", "ZAR", "EGP", "NGN", "KZT", "BYN", "TWD", "THB", "IDR",
-        "MYR", "PHP", "VND", "PKR", "KWD", "BHD", "JOD", "QAR", "BTC", "ETH"
+        "MYR", "PHP", "VND", "PKR", "KWD", "BHD", "JOD", "IRR", "QAR", "BTC", "ETH"
     ]
 
     private static let foldedLetters: [Character: String] = [
