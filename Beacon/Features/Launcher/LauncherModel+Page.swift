@@ -14,6 +14,16 @@ extension LauncherModel {
         return false
     }
 
+    var isShowingVault: Bool {
+        if case .vault = page { return true }
+        return false
+    }
+
+    var isNamingVaultItem: Bool {
+        if case .vaultItemName = page { return true }
+        return false
+    }
+
     var terminalSession: TerminalSession? {
         if case .terminal(let session) = page { return session }
         return nil

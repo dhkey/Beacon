@@ -85,6 +85,7 @@ Use the scope to name the area of Beacon that changed. Prefer one of the establi
 - `extensions`: the extension runtime, installation, and the extensions page
 - `calculator`: arithmetic and currency conversion results
 - `clipboard`: clipboard history recording, its launcher page, and its settings
+- `vault`: the encrypted media files, dropping them on the launcher, and their launcher page
 - `terminal`: the shell on the launcher's terminal page
 - `updates`: checking for, announcing, and installing new Beacon versions
 - `release`: packaging and release workflow

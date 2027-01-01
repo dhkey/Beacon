@@ -37,6 +37,11 @@ nonisolated enum SearchMatcher {
             .lowercased()
     }
 
+    /// For long texts and names, because fuzzy matching would accept almost any of them.
+    static func containsEveryWord(of query: String, in text: String) -> Bool {
+        query.split(whereSeparator: \.isWhitespace).allSatisfy { text.localizedStandardContains($0) }
+    }
+
     static func match(
         query: String,
         alternatives: [String] = [],

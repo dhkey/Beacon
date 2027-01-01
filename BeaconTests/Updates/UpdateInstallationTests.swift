@@ -31,6 +31,20 @@ struct UpdateInstallationTests {
         #expect(try fixture.installedVersion() == "1.5.0")
     }
 
+    @Test func updateIsPostponedWhileItCannotBeInstalledSafely() async throws {
+        let fixture = try ReleaseFixture()
+        defer { fixture.cleanUp() }
+        try fixture.publish(version: "1.5.0")
+        let updater = fixture.makeUpdater()
+        updater.onWillInstallUpdate = { throw UpdateError.download("locked") }
+        await updater.checkForUpdates()
+        await updater.installUpdate()
+
+        #expect(updater.phase == .ready)
+        #expect(try fixture.installedVersion() == "1.4.0")
+        #expect(LauncherResult.update(from: updater).subtitle == "Download failed: locked")
+    }
+
     @Test func updatesThatDoNotMatchTheReleaseAreRejected() async throws {
         let cases:
             [(

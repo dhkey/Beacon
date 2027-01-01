@@ -13,7 +13,7 @@ struct ResultRow: View {
         Button(action: onRun) {
             HStack(spacing: 10) {
                 if let thumbnail = result.thumbnail {
-                    ClipboardThumbnail(image: thumbnail, scheme: scheme)
+                    ResultThumbnail(image: thumbnail, scheme: scheme)
                 }
                 ResultIcon(icon: result.icon, symbolName: result.symbolName, tint: result.tint, scheme: scheme)
 

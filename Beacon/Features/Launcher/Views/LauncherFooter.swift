@@ -42,11 +42,11 @@ struct LauncherFooter: View {
                     KeyHint("⌘", "⌫", action: "uninstall", scheme: scheme)
                 }
             }
-        case .newSavedCommand:
+        case .newSavedCommand, .vaultItemName:
             if !model.results.isEmpty {
                 KeyHint("↩", action: returnAction, scheme: scheme)
             }
-        case .clipboardHistory:
+        case .clipboardHistory, .vault:
             if !model.results.isEmpty {
                 KeyHint("↩", action: returnAction, scheme: scheme)
                 KeyHint("⌘", "⌫", action: "delete", scheme: scheme)
@@ -92,7 +92,8 @@ struct LauncherFooter: View {
         case .clipboardEntry(let entry): entry.image == nil || model.imagePreview != nil ? "paste" : "view"
         case .extensionItem(let item): returnAction(for: item.action)
         case .savedCommand: "run"
-        case .saveCommand: "save"
+        case .vaultItem: "paste"
+        case .saveCommand, .saveVaultItemName: "save"
         case .reloadExchangeRates: "try again"
         case .checkForUpdates: "check"
         case .update: model.updater.canInstallUpdate ? "update" : "download"

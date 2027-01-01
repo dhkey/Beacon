@@ -21,14 +21,19 @@ struct LauncherKeyCommands: ViewModifier {
     }
 
     private func delete(_ keyPress: KeyPress) -> KeyPress.Result {
-        if keyPress.modifiers.contains(.command), model.isShowingExtensions || model.isShowingClipboardHistory {
+        if keyPress.modifiers.contains(.command),
+            model.isShowingExtensions || model.isShowingClipboardHistory || model.isShowingVault
+        {
             if keyPress.phase == .down {
                 model.deleteSelected()
             }
             return .handled
         }
         guard model.isShowingPage, model.query.isEmpty else { return .ignored }
-        model.goBack()
+        // Holding Delete clears the text, and must not go on to leave the page.
+        if keyPress.phase == .down {
+            model.goBack()
+        }
         return .handled
     }
 

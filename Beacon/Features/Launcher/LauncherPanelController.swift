@@ -16,15 +16,26 @@ final class LauncherPanelController: NSWindowController, NSWindowDelegate {
         self.model = model
         self.appearance = appearance
 
+        let launcherView = NSHostingView(rootView: LauncherView(model: model, appearance: appearance))
+        let dropView = VaultDropView()
+        let contentView = NSView(frame: NSRect(origin: .zero, size: LauncherView.size))
+        for view in [launcherView, dropView] {
+            view.frame = contentView.bounds
+            view.autoresizingMask = [.width, .height]
+            contentView.addSubview(view)
+        }
+
         let panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: LauncherView.size))
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = .clear
         panel.isOpaque = false
-        panel.contentView = NSHostingView(rootView: LauncherView(model: model, appearance: appearance))
+        panel.contentView = contentView
         panel.setFrameAutosaveName("BeaconLauncherPanel")
 
         super.init(window: panel)
         panel.delegate = self
+        dropView.onHoverChange = { [weak self] in self?.setReceivingMedia($0) }
+        dropView.onDrop = { model.addToVault($0) }
     }
 
     required init?(coder: NSCoder) {
@@ -54,10 +65,22 @@ final class LauncherPanelController: NSWindowController, NSWindowDelegate {
     func hide() {
         window?.orderOut(nil)
         model.closeImagePreview()
+        model.isReceivingMedia = false
         onHide?()
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        guard !model.isReceivingMedia else { return }
         hide()
+    }
+
+    /// The application that the media comes from can take the keyboard while it is dragged, which must not hide the
+    /// panel before the drop.
+    private func setReceivingMedia(_ isReceivingMedia: Bool) {
+        guard isReceivingMedia != model.isReceivingMedia else { return }
+        model.isReceivingMedia = isReceivingMedia
+        if !isReceivingMedia {
+            window?.makeKey()
+        }
     }
 }

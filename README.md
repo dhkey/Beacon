@@ -37,6 +37,7 @@ Open Beacon from anywhere with a global keyboard shortcut, search installed apps
 | 🔎 **Search** | Fuzzy matching across system and user applications, including Finder and the utilities of macOS, that ignores case and diacritics and understands Russian and Ukrainian text typed in the wrong keyboard layout or in Cyrillic, such as `ntktuhfv` or `телеграм` for Telegram, or spelled the way a name sounds, such as `хром` for Chrome, with web search as a fallback |
 | 🧮 **[Calculator](#calculator-and-currencies)** | Arithmetic and currency conversion, such as `2+2` or `2$ in uah`, in many languages |
 | 📋&nbsp;**[Clipboard&nbsp;history](#clipboard-history)** | The last 100 texts and images you copied, encrypted on your Mac |
+| 🗄️ **[Vault](#vault)** | Images, videos, and audio you drag onto Beacon, encrypted on your Mac and ready to paste |
 | 💻 **[Quick&nbsp;terminal](#quick-terminal)** | Type `>` to use your shell with its completion and aliases, or programs such as vim, right in the launcher |
 | 🧩 **[Extensions](#extensions)** | More commands, such as opening recent Visual Studio Code projects |
 | ⭐ **Favorites** | Add, remove, and rearrange them from the keyboard |
@@ -67,7 +68,7 @@ The PKG provides a guided installer, while the ZIP contains the standalone appli
 | `Return` | Open the selected result |
 | `⌘K` | Show the options of the selected result, such as adding it to your favorites or moving an application to the Trash |
 | `⌥↑` `⌥↓` | Rearrange favorites |
-| `⌘⌫` | Delete the selected clipboard item, or uninstall the selected extension |
+| `⌘⌫` | Delete the selected clipboard or vault item, or uninstall the selected extension |
 | `→` `←` | Move through the buttons of the selected extension, and press one with `Return` |
 | `>` | Open the quick terminal from an empty search field |
 | `Tab` | Complete a command or file name in the quick terminal |
@@ -107,6 +108,14 @@ When clipboard history is on, Beacon remembers the last 100 texts and images you
 Beacon skips passwords and other items that apps such as password managers mark as private, and does not record copied files. It keeps images of up to 25 MB, and up to 200 MB of them in total.
 
 The history stays on your Mac, encrypted with a key in your macOS keychain, and is left out of Time Machine backups. macOS gives the key only to Beacon, so other programs cannot read the saved history, and extensions have no access to it at all. An update that Beacon installs itself keeps the history: the old version passes the key to the new one. After you install another version by hand, the history starts anew, because macOS treats it as a different application. While something is on the clipboard itself, other programs can read it, as with anything you copy. Turn it off, or clear it, under **Clipboard** in Beacon Settings; turning it off deletes the saved history.
+
+## Vault
+
+The vault keeps images, videos, and audio that you want to use again. Start dragging one in an app that provides it as a file, such as Finder or Telegram, open Beacon with its shortcut while you hold it, and drop it anywhere on the launcher. Beacon keeps a copy of files of up to 100 MB. Adding the same file again only moves it to the top.
+
+Search for **Vault** and press `Return` to open it, type to filter the items by name, and press `Return` to paste the selected file into the app that you opened Beacon from, which needs the same permission as [clipboard history](#clipboard-history). Choose **Copy** with `⌘K` to only copy the file, or **Rename…** to give it a name that is easier to find. `⌘⌫` deletes the item after you confirm it.
+
+The vault is encrypted with a key of its own in your macOS keychain, and extensions have no access to it. To paste a file, Beacon puts a readable copy in a temporary folder, and deletes it when you copy another one or quit Beacon. An update that Beacon installs itself keeps the vault. After you install another version by hand, macOS does not give it the key: Beacon then leaves the vault as it is, but can neither open it nor add to it. A backup holds the vault only in its encrypted form, so keep the originals of files that you cannot lose.
 
 ## Quick terminal
 
@@ -188,7 +197,7 @@ The first time you open Beacon after an update, the launcher shows the new versi
 
 ## Privacy
 
-Beacon indexes application metadata and keeps clipboard history locally. A web-search result opens Google in your default browser only when you choose it. Beacon contacts GitHub only to check for and download Beacon updates and to show and install extensions on the Extensions page, sends data to the addresses in the settings of your extensions only when their commands run, and downloads exchange rates only when you type a currency conversion and the saved rates are over six hours old.
+Beacon indexes application metadata and keeps clipboard history and the vault locally. A web-search result opens Google in your default browser only when you choose it. Beacon contacts GitHub only to check for and download Beacon updates and to show and install extensions on the Extensions page, sends data to the addresses in the settings of your extensions only when their commands run, and downloads exchange rates only when you type a currency conversion and the saved rates are over six hours old.
 
 ## Build from source
 
@@ -230,6 +239,7 @@ Beacon/
 │   ├── Applications/   # Finding installed applications
 │   ├── Calculator/     # Arithmetic, currency conversion, and exchange rates
 │   ├── Clipboard/      # Clipboard history
+│   ├── Vault/          # Encrypted media files
 │   ├── Extensions/     # Extension installation and JavaScript runtime
 │   ├── Shortcuts/      # Global shortcut and its recorder
 │   ├── Appearance/     # Light and dark themes

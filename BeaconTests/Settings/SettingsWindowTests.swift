@@ -156,7 +156,7 @@ struct SettingsWindowTests {
     private func makeController(named name: String) throws -> SettingsWindowController {
         let dependencies = AppDependencies(
             defaults: isolatedDefaults(named: name),
-            clipboardDirectory: try temporaryDirectory(),
+            dataDirectory: try temporaryDirectory(),
             keychain: InMemoryEncryptionKeychain(),
             extensionSettingsDirectory: try temporaryDirectory(),
             loginService: LoginServiceStub()

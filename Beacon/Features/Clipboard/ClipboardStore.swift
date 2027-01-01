@@ -9,14 +9,6 @@ actor ClipboardStore {
         static let key = "Key"
     }
 
-    nonisolated static var defaultDirectory: URL {
-        #if DEBUG
-        URL.applicationSupportDirectory.appending(path: "Beacon/Debug", directoryHint: .isDirectory)
-        #else
-        URL.applicationSupportDirectory.appending(path: "Beacon", directoryHint: .isDirectory)
-        #endif
-    }
-
     nonisolated let directory: URL
     /// Earlier versions saved the history here without encryption.
     nonisolated let unencryptedURL: URL
@@ -68,7 +60,7 @@ actor ClipboardStore {
     }
 
     func image(id: UUID) -> Data? {
-        read(imageURL(id))
+        key.read(imageURL(id))
     }
 
     func removeImages(ids: [UUID]) {
@@ -88,7 +80,7 @@ actor ClipboardStore {
     }
 
     private func encryptedEntries() throws -> [Entry]? {
-        guard try key.load() != nil, let data = read(indexURL),
+        guard try key.load() != nil, let data = key.read(indexURL),
             let entries = try? JSONDecoder().decode([Entry].self, from: data)
         else { return nil }
         return entries.filter {
@@ -123,18 +115,12 @@ actor ClipboardStore {
 
     private func write(_ data: Data, to url: URL) throws {
         try makeDirectory()
-        try key.seal(data, forFileNamed: url.lastPathComponent).write(to: url, options: .atomic)
-    }
-
-    private func read(_ url: URL) -> Data? {
-        (try? Data(contentsOf: url)).flatMap { key.open($0, ofFileNamed: url.lastPathComponent) }
+        try key.write(data, to: url)
     }
 
     private func makeDirectory() throws {
         guard !FileManager.default.fileExists(atPath: directory.path) else { return }
-        try FileManager.default.createDirectory(
-            at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
-        )
+        try FileManager.default.createPrivateDirectory(at: directory)
         var directory = directory
         var values = URLResourceValues()
         values.isExcludedFromBackup = true

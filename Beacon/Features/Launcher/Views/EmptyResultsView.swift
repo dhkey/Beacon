@@ -42,7 +42,7 @@ struct EmptyResultsView: View {
                 .buttonStyle(BeaconButtonStyle(scheme: scheme))
                 .accessibilityIdentifier("turnOnClipboardHistoryButton")
             }
-        case .extensionCommand, .terminal, .newSavedCommand:
+        case .extensionCommand, .vault, .vaultItemName, .terminal, .newSavedCommand:
             EmptyView()
         }
     }
@@ -54,7 +54,7 @@ struct EmptyResultsView: View {
         case .extensions: [.idle, .loading].contains(model.extensions.catalogState)
         // The clipboard page is empty for its own reasons, but the symbol still shows that apps are being indexed.
         case .clipboardHistory: model.applications.isIndexing
-        case .terminal, .newSavedCommand: false
+        case .vault, .vaultItemName, .terminal, .newSavedCommand: false
         }
     }
 
@@ -69,6 +69,8 @@ struct EmptyResultsView: View {
         case .extensions:
             model.extensions.catalogState.errorMessage == nil ? "puzzlepiece.extension" : "exclamationmark.triangle"
         case .clipboardHistory: "doc.on.clipboard"
+        case .vault: "archivebox"
+        case .vaultItemName: "pencil"
         case .terminal, .newSavedCommand: "terminal"
         }
     }
@@ -94,6 +96,10 @@ struct EmptyResultsView: View {
             model.clipboardHistory.isEnabled
                 ? noResults(orWhenQueryIsEmpty: "Text and images you copy appear here")
                 : "Clipboard history is off"
+        case .vault:
+            noResults(orWhenQueryIsEmpty: "Drag images, videos, and audio onto Beacon to keep them here")
+        case .vaultItemName:
+            "Type a new name"
         // Never empty, because it shows the terminal instead of results.
         case .terminal:
             ""

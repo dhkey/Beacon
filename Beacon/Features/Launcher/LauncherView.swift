@@ -33,6 +33,11 @@ struct LauncherView: View {
                 .strokeBorder(Color.beaconBorder(scheme))
                 .allowsHitTesting(false)
         }
+        .overlay {
+            if model.isReceivingMedia {
+                VaultDropOverlay(scheme: scheme)
+            }
+        }
         .animation(.easeInOut(duration: 0.25), value: scheme)
         .task { await focusSearch() }
         .onReceive(NotificationCenter.default.publisher(for: .beaconDidShow)) { _ in

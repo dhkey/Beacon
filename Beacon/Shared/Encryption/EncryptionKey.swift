@@ -59,16 +59,32 @@ nonisolated final class EncryptionKey: Sendable {
         return try? AES.GCM.open(box, using: key, authenticating: Data(name.utf8))
     }
 
+    func write(_ data: Data, to url: URL) throws {
+        try seal(data, forFileNamed: url.lastPathComponent).write(to: url, options: .atomic)
+    }
+
+    func read(_ url: URL) -> Data? {
+        (try? Data(contentsOf: url)).flatMap { open($0, ofFileNamed: url.lastPathComponent) }
+    }
+
     func remove() {
         saved.withLock { saved in
             if let id = saved?.id ?? readID() {
                 keychain.remove(id: id)
             }
             saved = nil
+            try? FileManager.default.removeItem(at: idURL)
         }
     }
 
+    /// Throws while the keychain is locked, even if the key was loaded before.
+    func checkAccess() throws {
+        guard let id = readID() else { return }
+        _ = try keychain.key(withID: id)
+    }
+
     func handOver(_ add: (Data) throws -> String) throws {
+        _ = try load()
         try saved.withLock { saved in
             guard let previous = saved else { return }
             let id = try add(previous.key.withUnsafeBytes { Data($0) })

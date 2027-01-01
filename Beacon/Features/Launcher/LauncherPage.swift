@@ -5,6 +5,8 @@ enum LauncherPage {
     case extensionCommand(ExtensionCommandSession)
     case extensions
     case clipboardHistory
+    case vault
+    case vaultItemName(VaultItem)
     case terminal(TerminalSession)
     case newSavedCommand
 }
@@ -44,6 +46,20 @@ extension LauncherPage {
                 accessibilityLabel: "Clipboard History. Back to all results",
                 accessibilityIdentifier: "clipboardHistoryChip"
             )
+        case .vault:
+            Chip(
+                title: "Vault",
+                symbolName: "archivebox.fill",
+                accessibilityLabel: "Vault. Back to all results",
+                accessibilityIdentifier: "vaultChip"
+            )
+        case .vaultItemName:
+            Chip(
+                title: "Rename",
+                symbolName: "pencil",
+                accessibilityLabel: "Rename. Back to the vault",
+                accessibilityIdentifier: "vaultItemNameChip"
+            )
         case .terminal(let session):
             Chip(
                 title: session.directoryName,
@@ -67,6 +83,8 @@ extension LauncherPage {
         case .extensionCommand(let session): session.placeholder
         case .extensions: "Search extensions"
         case .clipboardHistory: "Search clipboard history"
+        case .vault: "Search the vault"
+        case .vaultItemName(let item): "New name for \(item.name)"
         case .terminal: ""
         case .newSavedCommand: "Command to save, such as git pull"
         }

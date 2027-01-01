@@ -8,11 +8,13 @@ final class LauncherSearch {
     private let applications: ApplicationIndex
     private let calculations: CalculationSearch
     private let clipboardHistory: ClipboardHistory
+    private let vault: Vault
     private let savedCommands: SavedCommandsStore
     private let extensions: ExtensionManager
     private let updater: Updater
     private let extensionResults: ExtensionResults
     private let clipboardResults: ClipboardResults
+    private let vaultResults: VaultResults
 
     /// Kept between keystrokes because looking up extension icons is slow.
     private var extensionCommands: [LauncherResult] = []
@@ -23,21 +25,25 @@ final class LauncherSearch {
         applications: ApplicationIndex,
         calculations: CalculationSearch,
         clipboardHistory: ClipboardHistory,
+        vault: Vault,
         savedCommands: SavedCommandsStore,
         extensions: ExtensionManager,
         updater: Updater,
         extensionResults: ExtensionResults,
-        clipboardResults: ClipboardResults
+        clipboardResults: ClipboardResults,
+        vaultResults: VaultResults
     ) {
         self.favorites = favorites
         self.applications = applications
         self.calculations = calculations
         self.clipboardHistory = clipboardHistory
+        self.vault = vault
         self.savedCommands = savedCommands
         self.extensions = extensions
         self.updater = updater
         self.extensionResults = extensionResults
         self.clipboardResults = clipboardResults
+        self.vaultResults = vaultResults
     }
 
     func results(on page: LauncherPage, for query: String) -> [LauncherResult] {
@@ -50,6 +56,10 @@ final class LauncherSearch {
             SearchMatcher.filtered(extensionListings, by: query)
         case .clipboardHistory:
             clipboardHistory.entries(matching: query).map(clipboardResults.result)
+        case .vault:
+            vault.items(matching: query).map(vaultResults.result)
+        case .vaultItemName(let item):
+            VaultResults.renaming(item, to: query)
         case .terminal:
             [.terminal]
         case .newSavedCommand:

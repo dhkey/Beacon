@@ -34,7 +34,7 @@ extension LauncherResult {
         case .idle where updater.canInstallUpdate: "Press Return to update and relaunch Beacon"
         case .idle: "Press Return to download it from GitHub"
         case .downloading: "Downloading the update…"
-        case .ready: "Press Return to relaunch Beacon and finish the update"
+        case .ready: updater.postponementMessage ?? "Press Return to relaunch Beacon and finish the update"
         case .installed: "Relaunching Beacon…"
         case .failed: "Couldn’t install the update. Press Return to download it from GitHub."
         }

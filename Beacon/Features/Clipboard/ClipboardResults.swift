@@ -4,7 +4,7 @@ import AppKit
 final class ClipboardResults {
     private let workspace: Workspace
     private var iconsByBundleIdentifier: [String: NSImage] = [:]
-    private var thumbnails: [UUID: NSImage] = [:]
+    private let thumbnails = ThumbnailCache()
 
     init(workspace: Workspace) {
         self.workspace = workspace
@@ -19,14 +19,13 @@ final class ClipboardResults {
             symbolName: entry.image == nil ? "doc.plaintext" : "photo",
             tint: .sand,
             icon: icon(for: entry.source),
-            thumbnail: thumbnail(for: entry),
+            thumbnail: entry.image.flatMap { thumbnails.image(for: entry.id, from: $0.thumbnail) },
             target: .clipboardEntry(entry)
         )
     }
 
     func removeThumbnails(notIn entries: [ClipboardHistory.Entry]) {
-        let ids = Set(entries.map(\.id))
-        thumbnails = thumbnails.filter { ids.contains($0.key) }
+        thumbnails.removeImages(notIn: entries.map(\.id))
     }
 
     static func options(for entry: ClipboardHistory.Entry) -> [ResultOption] {
@@ -36,14 +35,6 @@ final class ClipboardResults {
             ResultOption(
                 title: "Delete", symbolName: "trash", isDestructive: true, action: .removeClipboardEntry(entry))
         ]
-    }
-
-    private func thumbnail(for entry: ClipboardHistory.Entry) -> NSImage? {
-        guard let image = entry.image else { return nil }
-        if let thumbnail = thumbnails[entry.id] { return thumbnail }
-        let thumbnail = NSImage(data: image.thumbnail)
-        thumbnails[entry.id] = thumbnail
-        return thumbnail
     }
 
     private func icon(for source: ClipboardHistory.Source?) -> NSImage? {
