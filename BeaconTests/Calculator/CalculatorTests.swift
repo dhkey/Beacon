@@ -75,7 +75,7 @@ struct CalculatorTests {
         #expect(CurrencyConversion.format(0.0000241234, locale: Self.english) == "0.00002412")
     }
 
-    @Test func conversionsAreRecognizedInAnyLanguage() {
+    @Test func conversionsAreRecognizedInCommonLanguages() {
         let cases: [(String, Double, String, String)] = [
             ("2$ in uah", 2, "USD", "UAH"),
             ("$2 to UAH", 2, "USD", "UAH"),
@@ -91,12 +91,27 @@ struct CalculatorTests {
             ("100usd→eur", 100, "USD", "EUR"),
             ("(2 + 3) usd in eur", 5, "USD", "EUR"),
             ("3 bucks in yen", 3, "USD", "JPY"),
-            ("100 lira in usd", 100, "TRY", "USD")
+            ("100 lira in usd", 100, "TRY", "USD"),
+            ("100 zł in eur", 100, "PLN", "EUR"),
+            ("100 Kč in ₴", 100, "CZK", "UAH"),
+            ("100 ¥ in $", 100, "JPY", "USD"),
+            ("US$100 in eur", 100, "USD", "EUR"),
+            ("100 юаней в usd", 100, "CNY", "USD"),
+            ("100 иен в usd", 100, "JPY", "USD"),
+            ("100 юанів в usd", 100, "CNY", "USD"),
+            ("100 korun in usd", 100, "CZK", "USD"),
+            ("100 rial in usd", 100, "IRR", "USD")
         ]
         for (query, amount, source, target) in cases {
             let expected = CurrencyConversion(amount: amount, source: source, target: target)
             #expect(conversion(of: query, localCurrency: "CZK") == expected, "\(query)")
         }
+    }
+
+    @Test func namesInPreferredLanguagesAreRecognized() {
+        let names = CurrencyNames(preferredLanguages: ["ka"])
+        #expect(names.currency(named: "ქართული ლარი", preferring: nil) == "GEL")
+        #expect(Self.names.currency(named: "ქართული ლარი", preferring: nil) == nil)
     }
 
     @Test func sharedNamesPreferTheLocalCurrency() {
@@ -107,6 +122,8 @@ struct CalculatorTests {
         #expect(swedish?.source == "SEK")
         #expect(norwegian?.source == "NOK")
         #expect(czech?.target == "CZK")
+        #expect(conversion(of: "100 $ in eur", localCurrency: "UYU")?.source == "UYU")
+        #expect(conversion(of: "100 koruny in usd", localCurrency: "EUR")?.source == "CZK")
     }
 
     @Test func conversionWithoutTargetUsesTheLocalCurrency() {
