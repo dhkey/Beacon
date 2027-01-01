@@ -249,7 +249,7 @@ nonisolated enum ExtensionRuntime {
         }
         beacon.setObject(show, forKeyedSubscript: "show" as NSString)
 
-        installStorage(services.storage, in: beacon)
+        installStorage(services.storage, in: beacon, cancellation: cancellation)
         context.setObject(beacon, forKeyedSubscript: "beacon" as NSString)
         installConsole(in: context)
         return beacon
@@ -281,7 +281,11 @@ nonisolated enum ExtensionRuntime {
         ]
     }
 
-    private static func installStorage(_ storage: ExtensionStorage?, in beacon: JSValue) {
+    private static func installStorage(
+        _ storage: ExtensionStorage?,
+        in beacon: JSValue,
+        cancellation: ExtensionCancellation
+    ) {
         let load: @convention(block) () -> Any = {
             guard let context = JSContext.current(), let text = storage?.load(),
                   let value = context.objectForKeyedSubscript("JSON")?.invokeMethod("parse", withArguments: [text]),
@@ -293,6 +297,7 @@ nonisolated enum ExtensionRuntime {
         let save: @convention(block) (JSValue) -> Any = { value in
             throwingToScript {
                 guard let storage else { throw ExtensionError.storage("The extension cannot save data.") }
+                try cancellation.check()
                 try storage.save(String(decoding: json(from: value), as: UTF8.self))
                 return NSNull()
             }

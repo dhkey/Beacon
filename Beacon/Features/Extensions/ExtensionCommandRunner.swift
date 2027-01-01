@@ -54,6 +54,8 @@ final class ExtensionCommandRunner {
         }
     }
 
+    /// Without a delay, the person started the run with Return, so it still finishes what it sends and saves when it
+    /// is cancelled.
     func runLive(_ session: ExtensionCommandSession, query: String, after delay: Duration? = nil) {
         cancelLiveRun()
         liveRun = Task {
@@ -61,7 +63,8 @@ final class ExtensionCommandRunner {
                 try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
             }
-            let outcome = await outcome(of: .command(session.commandID, query: query), in: session) { items in
+            let call = ExtensionRuntime.Call.command(session.commandID, query: query)
+            let outcome = await outcome(of: call, in: session, stopsWhenCancelled: delay != nil) { items in
                 onShow?(session, items)
             }
             guard !Task.isCancelled else { return }
@@ -80,6 +83,7 @@ final class ExtensionCommandRunner {
     private func outcome(
         of call: ExtensionRuntime.Call,
         in session: ExtensionCommandSession,
+        stopsWhenCancelled: Bool = false,
         onShow: ([ExtensionItem]) -> Void
     ) async -> Outcome {
         let installedExtension = session.installedExtension
@@ -104,7 +108,7 @@ final class ExtensionCommandRunner {
             }
             return await run.value
         } onCancel: {
-            run.cancel()
+            if stopsWhenCancelled { run.cancel() }
         }
     }
 }

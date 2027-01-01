@@ -159,25 +159,55 @@ struct LiveCommandTests {
               return [{ title: query, action: { type: "close" } }];
             });
             """)
-        let installedExtension = try #require(manager.installedExtension(withID: "test"))
-        let session = ExtensionCommandSession(
-            command: installedExtension.manifest.commands[0], installedExtension: installedExtension, icon: nil
-        )
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [SilentServer.self]
-        let runner = ExtensionCommandRunner(extensions: manager, urlSession: URLSession(configuration: configuration))
+        let session = try liveSession(of: manager)
+        let runner = makeRunner(extensions: manager, server: SilentServer.self)
         var titles: [String] = []
         runner.onFinish = { _, outcome in titles += (try? outcome.get().map(\.title)) ?? ["failed"] }
 
-        runner.runLive(session, query: "slow")
+        runner.runLive(session, query: "slow", after: .zero)
         try await waitUntil { SilentServer.runningCount.withLock { $0 } == 1 }
-        runner.runLive(session, query: "fast")
+        runner.runLive(session, query: "fast", after: .zero)
         try await waitUntil { SilentServer.runningCount.withLock { $0 } == 0 }
         try await waitUntil { !titles.isEmpty }
         #expect(titles == ["fast"])
     }
 
+    @Test(.timeLimit(.minutes(1))) func runsStartedWithReturnFinishAfterTheyAreCancelled() async throws {
+        let manifest = ExtensionManifest.live(
+            settings: [.server], permissions: ExtensionPermissions(servers: ["api.example.com"], request: true)
+        )
+        let manager = try sandbox.installedManager(manifest, script: """
+            beacon.registerCommand("run", (query) => {
+              beacon.save(beacon.request("server").text);
+              return [{ title: query, action: { type: "close" } }];
+            });
+            """)
+        let runner = makeRunner(extensions: manager, server: WaitingServer.self)
+        var finishedCount = 0
+        runner.onFinish = { _, _ in finishedCount += 1 }
+
+        runner.runLive(try liveSession(of: manager), query: "Hi")
+        try await waitUntil { WaitingServer.isAsked.withLock { $0 } }
+        runner.cancelLiveRun()
+        WaitingServer.mayAnswer.signal()
+        try await waitUntil { manager.storage(ofExtension: "test").load() == #""done""# }
+        #expect(finishedCount == 0)
+    }
+
     // MARK: - Helpers
+
+    private func liveSession(of manager: ExtensionManager) throws -> ExtensionCommandSession {
+        let installedExtension = try #require(manager.installedExtension(withID: "test"))
+        return ExtensionCommandSession(
+            command: installedExtension.manifest.commands[0], installedExtension: installedExtension, icon: nil
+        )
+    }
+
+    private func makeRunner(extensions: ExtensionManager, server: URLProtocol.Type) -> ExtensionCommandRunner {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [server]
+        return ExtensionCommandRunner(extensions: extensions, urlSession: URLSession(configuration: configuration))
+    }
 
     private nonisolated static func uniquePasteboard() -> NSPasteboard {
         NSPasteboard(name: NSPasteboard.Name("BeaconTests-\(UUID().uuidString)"))
@@ -208,4 +238,22 @@ private final class SilentServer: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() { Self.runningCount.withLock { $0 += 1 } }
     override func stopLoading() { Self.runningCount.withLock { $0 -= 1 } }
+}
+
+private final class WaitingServer: URLProtocol, @unchecked Sendable {
+    static let isAsked = Mutex(false)
+    static let mayAnswer = DispatchSemaphore(value: 0)
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        Self.isAsked.withLock { $0 = true }
+        Self.mayAnswer.wait()
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("done".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
 }

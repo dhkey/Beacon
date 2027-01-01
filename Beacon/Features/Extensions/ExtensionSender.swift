@@ -76,6 +76,9 @@ nonisolated struct ExtensionSender: Sendable {
             }
         } catch {
             bytes.task.cancel()
+            // Foundation never releases the received data if nothing starts to read it. This task may be cancelled,
+            // which would stop it from reading.
+            _ = await Task { try await bytes.first { _ in true } }.result
             throw error
         }
         return data

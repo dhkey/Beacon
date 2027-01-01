@@ -246,6 +246,15 @@ struct ExtensionSenderTests {
         }
     }
 
+    @Test @MainActor func answersThatAreTooLargeAreReleased() async throws {
+        let sender = Self.sender { _ in
+            #expect(StubProtocol.taskDelegate != nil)
+            return (200, ["Content-Length": "1000001"], String(repeating: "a", count: 1_000_001))
+        }
+        await #expect(throws: ExtensionError.self) { try await sender.send(ExtensionRequest(settingID: "webhook")) }
+        try await waitUntil { StubProtocol.taskDelegate == nil }
+    }
+
     @Test func nothingIsSentWhenNoTimeIsLeft() async throws {
         let requests = Mutex(0)
         let sender = ExtensionSender { _ in
@@ -261,7 +270,7 @@ struct ExtensionSenderTests {
         #expect(requests.withLock { $0 } == 0)
     }
 
-    @Test(.timeLimit(.minutes(1))) func cancelledRunsStopTheirRequestsAndSendNoMore() async throws {
+    @Test(.timeLimit(.minutes(1))) func cancelledRunsStopTheirRequestsAndSendAndSaveNoMore() async throws {
         let sandbox = try ExtensionSandbox()
         let manifest = ExtensionManifest.live(
             settings: [.server], permissions: ExtensionPermissions(servers: ["api.example.com"], request: true)
@@ -271,10 +280,14 @@ struct ExtensionSenderTests {
               try {
                 beacon.requestAll([{ setting: "server", path: "a" }, { setting: "server", path: "b" }]);
               } catch {}
+              try {
+                beacon.save("failed");
+              } catch {}
               return [{ title: beacon.request("server", { path: "c" }).text, action: { type: "close" } }];
             });
             """)
         let installedExtension = try #require(await manager.installedExtension(withID: "test"))
+        let storage = await manager.storage(ofExtension: "test")
         let started = Mutex<[String]>([])
         let stopped = Mutex(0)
         let sender = ExtensionSender { request in
@@ -286,13 +299,16 @@ struct ExtensionSenderTests {
 
         let run = Task {
             await ExtensionRuntime.run(
-                .command("run", query: ""), in: installedExtension, services: .init(sender: sender)
+                .command("run", query: ""), in: installedExtension, services: .init(sender: sender, storage: storage)
             )
         }
         while started.withLock({ $0.count }) < 2 { try await Task.sleep(for: .milliseconds(1)) }
+        let cancellationTime = ContinuousClock.now
         run.cancel()
 
         let outcome = await run.value
+        #expect(cancellationTime.duration(to: .now) < .seconds(10))
+        #expect(storage.load() == nil)
         #expect(throws: ExtensionError.self) { try outcome.get() }
         #expect(started.withLock { $0.sorted() } == ["a", "b"])
         #expect(stopped.withLock { $0 } == 2)
@@ -379,6 +395,7 @@ struct ExtensionSenderTests {
 private final class StubProtocol: URLProtocol, @unchecked Sendable {
     typealias Response = (status: Int, headers: [String: String], body: String)
     nonisolated(unsafe) private static var respond: ((URLRequest) -> Response)?
+    nonisolated(unsafe) private(set) static weak var taskDelegate: AnyObject?
 
     static func session(respond: @escaping (URLRequest) -> Response) -> URLSession {
         self.respond = respond
@@ -392,6 +409,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 
     override func startLoading() {
+        Self.taskDelegate = task?.delegate
         guard let response = Self.respond?(request), let url = request.url else { return }
         let httpResponse = HTTPURLResponse(
             url: url, statusCode: response.status, httpVersion: nil, headerFields: response.headers
