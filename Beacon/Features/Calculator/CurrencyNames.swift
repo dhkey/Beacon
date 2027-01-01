@@ -11,6 +11,18 @@ nonisolated struct CurrencyNames: Sendable {
         "bitcoin": "BTC", "₿": "BTC", "ethereum": "ETH", "ether": "ETH"
     ]
 
+    private static let symbols = [
+        "$": ["USD", "CAD", "AUD", "NZD", "HKD", "SGD", "TWD", "MXN", "ARS", "CLP", "COP"],
+        "£": ["GBP", "EGP"], "¥": ["JPY", "CNY"], "kr": ["SEK", "NOK", "DKK", "ISK"],
+        "zł": ["PLN"], "Kč": ["CZK"], "Ft": ["HUF"], "лв": ["BGN"], "Br": ["BYN"], "₽": ["RUB"], "₴": ["UAH"],
+        "₺": ["TRY"], "₸": ["KZT"], "₾": ["GEL"], "฿": ["THB"], "₦": ["NGN"], "Rp": ["IDR"], "RM": ["MYR"], "S/": ["PEN"]
+    ]
+
+    /// Not every language, because macOS never frees what it loads for one.
+    private static let commonLanguages = [
+        "en", "ru", "uk", "es", "de", "fr", "it", "pt", "pl", "cs", "tr", "zh", "ja", "ko", "ar", "hi", "nl", "sv"
+    ]
+
     private static let mostTradedCurrencies = [
         "USD", "EUR", "GBP", "JPY", "CNY", "CHF", "CAD", "AUD", "NZD", "HKD", "SGD", "SEK", "NOK", "DKK",
         "KRW", "INR", "RUB", "UAH", "PLN", "CZK", "HUF", "RON", "BGN", "ISK", "TRY", "ILS", "AED", "SAR",
@@ -24,30 +36,38 @@ nonisolated struct CurrencyNames: Sendable {
 
     private static let stemLength = 4
 
-    private typealias Weights = CurrencyNameTable.Weights
+    private typealias Weights = [String: Int]
 
-    private let phraseTable = CurrencyNameTable(resource: "CurrencyPhrases")
-    private let wordTable = CurrencyNameTable(resource: "CurrencyWords")
-    private var additionalPhrases: [String: Weights] = [:]
-    private var additionalWords: [String: Weights] = [:]
+    private var phrases: [String: Weights] = [:]
+    private var words: [String: Weights] = [:]
+    private var wordsByStem: [String: [String]] = [:]
 
     init(preferredLanguages: [String]) {
         let codes = Locale.commonISOCurrencyCodes
+        addNames(of: codes, in: Set(preferredLanguages + Self.commonLanguages))
         addPluralNamesAndSymbols(of: codes, in: Set(preferredLanguages + ["en"]))
+        for (symbol, codes) in Self.symbols {
+            for code in codes {
+                add(symbol: symbol, for: code)
+            }
+        }
 
         for code in codes + Self.additionalCodes {
-            additionalPhrases[Self.normalized(code), default: [:]][code] = 1
+            phrases[Self.normalized(code), default: [:]][code] = 1
         }
         for (name, code) in Self.colloquialNames {
             add(name: name, for: code)
         }
+        wordsByStem = Dictionary(
+            grouping: words.keys.filter { $0.unicodeScalars.count >= Self.stemLength },
+            by: Self.stem
+        )
     }
 
     func currency(named name: String, preferring preferredCurrency: String?) -> String? {
         let phrase = Self.normalized(name).trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        let phraseWeights = weights(ofPhrase: phrase)
-        if !phraseWeights.isEmpty {
-            return Self.resolve(phraseWeights, preferring: preferredCurrency)
+        if let weights = phrases[phrase] {
+            return Self.resolve(weights, preferring: preferredCurrency)
         }
         let queryWords = Self.words(in: phrase)
         guard let firstWord = queryWords.first,
@@ -66,7 +86,7 @@ nonisolated struct CurrencyNames: Sendable {
     }
 
     func currency(exactlyNamed name: String, preferring preferredCurrency: String?) -> String? {
-        Self.resolve(weights(ofPhrase: Self.normalized(name)), preferring: preferredCurrency)
+        phrases[Self.normalized(name)].flatMap { Self.resolve($0, preferring: preferredCurrency) }
     }
 
     static func normalized(_ text: String) -> String {
@@ -81,23 +101,22 @@ nonisolated struct CurrencyNames: Sendable {
             }
             .split(whereSeparator: \.isWhitespace)
             .joined(separator: " ")
-            .precomposedStringWithCanonicalMapping
-    }
-
-    static func words(in phrase: String) -> [String] {
-        phrase.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-    }
-
-    /// Skips single letters, such as `K` or `R`, which would turn searches like `4k` into conversions.
-    static func normalizedSymbol(_ symbol: String) -> String? {
-        let symbol = normalized(symbol).trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        guard !symbol.isEmpty, symbol.count > 1 || !symbol.contains(where: \.isLetter) else { return nil }
-        return symbol
     }
 
     static func mightContainConversion(_ query: String) -> Bool {
         query.contains(where: Calculator.isDecimalDigit)
             && query.contains { $0.isLetter || $0.isCurrencySymbol }
+    }
+
+    private mutating func addNames(of codes: [String], in languages: Set<String>) {
+        for language in languages {
+            let locale = Locale(identifier: language)
+            for code in codes {
+                if let name = locale.localizedString(forCurrencyCode: code) {
+                    add(name: name, for: code)
+                }
+            }
+        }
     }
 
     /// Only for a few languages, because loading the plural forms of every language takes seconds.
@@ -123,44 +142,33 @@ nonisolated struct CurrencyNames: Sendable {
     private mutating func add(name: String, for code: String) {
         let phrase = Self.normalized(name)
         guard !phrase.isEmpty else { return }
-        additionalPhrases[phrase, default: [:]][code, default: 0] += 1
+        phrases[phrase, default: [:]][code, default: 0] += 1
         for word in Set(Self.words(in: phrase)) {
-            additionalWords[word, default: [:]][code, default: 0] += 1
+            words[word, default: [:]][code, default: 0] += 1
         }
     }
 
+    /// Skips single letters, such as `K` or `R`, which would turn searches like `4k` into conversions.
     private mutating func add(symbol: String, for code: String) {
-        guard let symbol = Self.normalizedSymbol(symbol), weights(ofPhrase: symbol)[code] == nil else { return }
-        additionalPhrases[symbol, default: [:]][code] = 1
-    }
-
-    private func weights(ofPhrase phrase: String) -> Weights {
-        phraseTable.weights(of: phrase).merging(additionalPhrases[phrase] ?? [:], uniquingKeysWith: +)
-    }
-
-    private func weights(ofWord word: String) -> Weights {
-        wordTable.weights(of: word).merging(additionalWords[word] ?? [:], uniquingKeysWith: +)
-    }
-
-    private func words(withStem stem: String) -> [String: Weights] {
-        additionalWords
-            .filter { $0.key.unicodeScalars.starts(with: stem.unicodeScalars) }
-            .merging(wordTable.names(withPrefix: stem)) { $0.merging($1, uniquingKeysWith: +) }
+        let symbol = Self.normalized(symbol).trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        guard !symbol.isEmpty, symbol.count > 1 || !symbol.contains(where: \.isLetter) else { return }
+        if phrases[symbol]?[code] == nil {
+            phrases[symbol, default: [:]][code] = 1
+        }
     }
 
     /// Matches inflected forms, such as `долларах` or `złotych`, by a shared prefix of at least four letters;
     /// three letters already match `hours` to the Māori `hou` in the name of the shekel.
     private func weights(matching word: String) -> Weights {
-        let wordWeights = weights(ofWord: word)
-        if !wordWeights.isEmpty {
-            return wordWeights
+        if let weights = words[word] {
+            return weights
         }
         let scalars = Array(word.unicodeScalars)
         guard scalars.count >= Self.stemLength else { return [:] }
 
         var longestSharedPrefix = 0
         var weights: Weights = [:]
-        for (candidate, candidateWeights) in words(withStem: Self.stem(word)) {
+        for candidate in wordsByStem[Self.stem(word)] ?? [] {
             let candidateScalars = Array(candidate.unicodeScalars)
             let sharedPrefix = zip(scalars, candidateScalars).prefix { $0 == $1 }.count
             guard sharedPrefix >= Self.stemLength,
@@ -171,7 +179,7 @@ nonisolated struct CurrencyNames: Sendable {
                 longestSharedPrefix = sharedPrefix
                 weights = [:]
             }
-            weights.merge(candidateWeights, uniquingKeysWith: +)
+            weights.merge(words[candidate] ?? [:], uniquingKeysWith: +)
         }
         return weights
     }
@@ -188,6 +196,10 @@ nonisolated struct CurrencyNames: Sendable {
             return preferredCurrency
         }
         return mostTradedCurrencies.first(where: codes.contains)
+    }
+
+    private static func words(in phrase: String) -> [String] {
+        phrase.split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
 
     private static func stem(_ word: String) -> String {
