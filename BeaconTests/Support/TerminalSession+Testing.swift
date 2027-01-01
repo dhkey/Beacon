@@ -4,7 +4,9 @@ import Testing
 
 extension TerminalSession {
     /// A session whose home is an empty directory, so the settings and the history of the person stay out of tests.
-    static func isolated(shell: String = "/bin/zsh", settings: String = "", size: TerminalSize? = nil) -> TerminalSession {
+    static func isolated(shell: String = "/bin/zsh", settings: String = "", size: TerminalSize? = nil)
+        -> TerminalSession
+    {
         let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appending(path: "BeaconTerminalTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         // `resolvingSymlinksInPath` leaves out `/private`, which the shell reports.

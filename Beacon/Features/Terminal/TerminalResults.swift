@@ -27,12 +27,13 @@ enum TerminalResults {
             )
         ]
         if session.isRunningProgram {
-            options.append(ResultOption(
-                title: "Stop “\(session.programName ?? "Program")”",
-                symbolName: "stop",
-                isDestructive: true,
-                action: .stopTerminalProgram
-            ))
+            options.append(
+                ResultOption(
+                    title: "Stop “\(session.programName ?? "Program")”",
+                    symbolName: "stop",
+                    isDestructive: true,
+                    action: .stopTerminalProgram
+                ))
         } else {
             options.append(ResultOption(title: "Clear Output", symbolName: "eraser", action: .clearTerminal))
         }

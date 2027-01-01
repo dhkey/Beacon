@@ -19,11 +19,13 @@ nonisolated struct CurrencyConversion: Equatable, Sendable {
             return nil
         }
         let amountEnd = text[amountStart...].firstIndex { !isAmountCharacter($0) } ?? text.endIndex
-        guard let amount = Calculator.evaluate(
-            String(text[amountStart..<amountEnd]),
-            locale: locale,
-            requiresOperator: false
-        ) else { return nil }
+        guard
+            let amount = Calculator.evaluate(
+                String(text[amountStart..<amountEnd]),
+                locale: locale,
+                requiresOperator: false
+            )
+        else { return nil }
 
         let prefix = text[..<amountStart].trimmingCharacters(in: .whitespaces)
         let words = text[amountEnd...].split(whereSeparator: \.isWhitespace).map(String.init)
@@ -59,8 +61,9 @@ nonisolated struct CurrencyConversion: Equatable, Sendable {
             }
             // Only symbols lead the amount, so searches such as `top 10` don't read the code TOP.
             guard prefix.contains(where: { !$0.isLetter }),
-                  let source = names.currency(named: prefix, preferring: localCurrency),
-                  let target = target(in: words[...], source: source) else { return nil }
+                let source = names.currency(named: prefix, preferring: localCurrency),
+                let target = target(in: words[...], source: source)
+            else { return nil }
             return (source, target)
         }
 
@@ -69,7 +72,8 @@ nonisolated struct CurrencyConversion: Equatable, Sendable {
             for sourceLength in 1...min(Self.maximumWordCountOfName, words.count) {
                 let name = words[..<sourceLength].joined(separator: " ")
                 guard let source = names.currency(named: name, preferring: localCurrency),
-                      let target = target(in: words[sourceLength...], source: source) else { continue }
+                    let target = target(in: words[sourceLength...], source: source)
+                else { continue }
                 return (source, target)
             }
             return words.count == 1 ? unsegmentedCurrencies(in: Array(words[0])) : nil
@@ -87,7 +91,9 @@ nonisolated struct CurrencyConversion: Equatable, Sendable {
             if words.count >= 3 {
                 candidates.append(words.dropFirst().dropLast())
             }
-            let phrases = candidates.filter { $0.count <= Self.maximumWordCountOfName }.map { $0.joined(separator: " ") }
+            let phrases = candidates.filter { $0.count <= Self.maximumWordCountOfName }.map {
+                $0.joined(separator: " ")
+            }
             return phrases.lazy.compactMap { names.currency(exactlyNamed: $0, preferring: localCurrency) }.first
                 ?? phrases.lazy.compactMap { names.currency(named: $0, preferring: localCurrency) }.first
         }
@@ -95,7 +101,10 @@ nonisolated struct CurrencyConversion: Equatable, Sendable {
         /// Handles languages written without spaces, such as `美元换人民币`.
         private func unsegmentedCurrencies(in characters: [Character]) -> Currencies? {
             for sourceEnd in stride(from: characters.count, through: 1, by: -1) {
-                guard let source = names.currency(exactlyNamed: String(characters[..<sourceEnd]), preferring: localCurrency) else {
+                guard
+                    let source = names.currency(
+                        exactlyNamed: String(characters[..<sourceEnd]), preferring: localCurrency)
+                else {
                     continue
                 }
                 let rest = characters[sourceEnd...]
@@ -104,7 +113,9 @@ nonisolated struct CurrencyConversion: Equatable, Sendable {
                     return (source, localCurrency)
                 }
                 for targetStart in rest.indices.prefix(3) {
-                    if let target = names.currency(exactlyNamed: String(rest[targetStart...]), preferring: localCurrency) {
+                    if let target = names.currency(
+                        exactlyNamed: String(rest[targetStart...]), preferring: localCurrency)
+                    {
                         return (source, target)
                     }
                 }

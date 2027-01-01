@@ -171,7 +171,9 @@ struct SetupModelTests {
             try? FileManager.default.removeItem(at: directory)
         }
 
-        private static func launch(defaults: UserDefaults, directory: URL, loginService: LoginService) -> AppDependencies {
+        private static func launch(defaults: UserDefaults, directory: URL, loginService: LoginService)
+            -> AppDependencies
+        {
             AppDependencies(
                 defaults: defaults,
                 clipboardDirectory: directory,

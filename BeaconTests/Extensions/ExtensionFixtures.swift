@@ -82,7 +82,8 @@ func createSQLiteDatabase(at url: URL, running sql: String) throws {
     var database: OpaquePointer?
     defer { sqlite3_close(database) }
     guard sqlite3_open(url.path, &database) == SQLITE_OK,
-          sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK else {
+        sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK
+    else {
         throw CocoaError(.fileWriteUnknown)
     }
 }

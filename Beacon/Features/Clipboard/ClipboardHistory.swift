@@ -92,9 +92,10 @@ final class ClipboardHistory {
         lastChangeCount = changeCount
         // Finder puts a copied file's name on the pasteboard as text, which isn't what was copied.
         guard isEnabled, isLoaded,
-              let types = pasteboard.types,
-              Self.ignoredTypes.isDisjoint(with: types),
-              !types.contains(.fileURL) else { return }
+            let types = pasteboard.types,
+            Self.ignoredTypes.isDisjoint(with: types),
+            !types.contains(.fileURL)
+        else { return }
         autoreleasepool { recordPasteboardContent() }
     }
 
@@ -156,7 +157,8 @@ final class ClipboardHistory {
 
     static func frontmostApplicationSource() -> Source? {
         guard let application = NSWorkspace.shared.frontmostApplication,
-              let name = application.localizedName else { return nil }
+            let name = application.localizedName
+        else { return nil }
         return Source(name: name, bundleIdentifier: application.bundleIdentifier)
     }
 
@@ -180,10 +182,11 @@ final class ClipboardHistory {
 
     private func record(_ text: String, source: Source?) {
         guard isEnabled,
-              isLoaded,
-              text.utf16.count <= Self.maximumTextLength,
-              text.contains(where: { !$0.isWhitespace }),
-              entries.first?.text != text else { return }
+            isLoaded,
+            text.utf16.count <= Self.maximumTextLength,
+            text.contains(where: { !$0.isWhitespace }),
+            entries.first?.text != text
+        else { return }
         insert(Entry(id: UUID(), content: .text(text), date: .now, source: source), at: 0)
     }
 
@@ -197,7 +200,8 @@ final class ClipboardHistory {
             guard let (data, image) = await ClipboardImage.prepare(data, type: type), let self else { return }
             let entry = Entry(id: UUID(), content: .image(image), date: date, source: source)
             guard clearCount == clearCountWhenCopied,
-                  (try? await store.saveImage(data, id: entry.id)) != nil else { return }
+                (try? await store.saveImage(data, id: entry.id)) != nil
+            else { return }
             // The person may have cleared the history or turned it off in the meantime.
             guard clearCount == clearCountWhenCopied else {
                 changeStore { await $0.removeImages(ids: [entry.id]) }

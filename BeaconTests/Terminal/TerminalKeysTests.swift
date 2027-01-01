@@ -8,11 +8,12 @@ struct TerminalKeysTests {
         _ characters: String, ignoringModifiers: String? = nil, _ modifiers: NSEvent.ModifierFlags = [],
         application: Bool = false
     ) throws -> String? {
-        let event = try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
-            characters: characters, charactersIgnoringModifiers: ignoringModifiers ?? characters,
-            isARepeat: false, keyCode: 0
-        ))
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
+                characters: characters, charactersIgnoringModifiers: ignoringModifiers ?? characters,
+                isARepeat: false, keyCode: 0
+            ))
         return TerminalKeys.input(for: event, usesApplicationCursorKeys: application)
     }
 

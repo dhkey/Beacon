@@ -5,7 +5,7 @@ import Foundation
 
 @MainActor
 final class GlobalHotKeyManager {
-    private static let hotKeyID = EventHotKeyID(signature: OSType(0x42434E31), id: 1) // "BCN1"
+    private static let hotKeyID = EventHotKeyID(signature: OSType(0x42434E31), id: 1)  // "BCN1"
     private static let modifierPollInterval: TimeInterval = 1.0 / 60.0
 
     var onPressed: (() -> Void)?

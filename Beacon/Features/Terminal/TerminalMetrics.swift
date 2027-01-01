@@ -28,7 +28,8 @@ enum TerminalMetrics {
         let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: weight)
         guard let symbolFontFamily else { return font }
         let symbols = NSFontDescriptor(fontAttributes: [.family: symbolFontFamily])
-        return NSFont(descriptor: font.fontDescriptor.addingAttributes([.cascadeList: [symbols]]), size: fontSize) ?? font
+        return NSFont(descriptor: font.fontDescriptor.addingAttributes([.cascadeList: [symbols]]), size: fontSize)
+            ?? font
     }
 
     static func frame(row: Int, column: Int, width: Int) -> NSRect {

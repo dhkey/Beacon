@@ -28,7 +28,8 @@ extension Updater {
         let signatureName = "\(archiveName).sig"
         let digestPrefix = "sha256:"
         guard let digest = feed.assets.first(where: { $0.name == archiveName })?.digest,
-              digest.hasPrefix(digestPrefix) else { return nil }
+            digest.hasPrefix(digestPrefix)
+        else { return nil }
 
         let releaseDownloadsURL = downloadsURL.appending(path: feed.tagName)
         let hasSignature = feed.assets.contains { $0.name == signatureName }

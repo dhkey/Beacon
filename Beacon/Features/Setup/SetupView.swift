@@ -48,7 +48,8 @@ struct SetupView: View {
             question(
                 .clipboardHistory,
                 title: "Keep a clipboard history?",
-                detail: "Beacon saves the last \(ClipboardHistory.maximumEntryCount) texts and images you copy, encrypted on this Mac, so you can find them in the launcher. Passwords that apps mark as private are never saved.",
+                detail:
+                    "Beacon saves the last \(ClipboardHistory.maximumEntryCount) texts and images you copy, encrypted on this Mac, so you can find them in the launcher. Passwords that apps mark as private are never saved.",
                 toggleTitle: "Keep a clipboard history",
                 isOn: $model.keepsClipboardHistory,
                 identifier: "setupClipboardHistoryToggle"
@@ -57,7 +58,8 @@ struct SetupView: View {
             question(
                 .automaticUpdates,
                 title: "Install updates automatically?",
-                detail: "Beacon downloads new versions from GitHub and relaunches while you aren’t using it. When this is off, a new version appears as the last result in the launcher.",
+                detail:
+                    "Beacon downloads new versions from GitHub and relaunches while you aren’t using it. When this is off, a new version appears as the last result in the launcher.",
                 toggleTitle: "Install updates automatically",
                 isOn: $model.installsUpdatesAutomatically,
                 identifier: "setupAutomaticUpdatesToggle"

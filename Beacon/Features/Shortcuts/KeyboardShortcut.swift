@@ -157,7 +157,8 @@ extension KeyboardShortcut {
     private static func characterInCurrentLayout(for keyCode: UInt32) -> String? {
         let source = TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue()
         guard let rawData = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData),
-              let layoutPointer = CFDataGetBytePtr(unsafeBitCast(rawData, to: CFData.self)) else { return nil }
+            let layoutPointer = CFDataGetBytePtr(unsafeBitCast(rawData, to: CFData.self))
+        else { return nil }
 
         let keyboardLayout = UnsafeRawPointer(layoutPointer).assumingMemoryBound(to: UCKeyboardLayout.self)
         var deadKeyState: UInt32 = 0

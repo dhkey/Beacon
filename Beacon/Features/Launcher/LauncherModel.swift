@@ -120,7 +120,8 @@ extension LauncherModel {
 
     private var hasUnfinishedCommand: Bool {
         guard let session = commandSession, session.isLive || session.isResumable,
-              !session.isFinished else { return false }
+            !session.isFinished
+        else { return false }
         // The extension may have been updated or uninstalled in the meantime.
         return extensions.installedExtension(withID: session.installedExtension.id) == session.installedExtension
     }
@@ -210,7 +211,8 @@ extension LauncherModel {
         guard let selectedExtensionButton else { return }
         let listing = selectedExtensionListing
         if listing?.id != previousListingID
-            || !extensionControls.buttons(of: listing).contains(selectedExtensionButton) {
+            || !extensionControls.buttons(of: listing).contains(selectedExtensionButton)
+        {
             deselectExtensionButton()
         }
     }
@@ -320,8 +322,9 @@ extension LauncherModel {
     func moveFavoriteForSelection(by offset: Int) {
         let destinationIndex = selectedIndex + offset
         guard canReorderFavoriteForSelection, offset != 0,
-              let selectedResult, results.indices.contains(destinationIndex),
-              favorites.swap(selectedResult.id, with: results[destinationIndex].id) else { return }
+            let selectedResult, results.indices.contains(destinationIndex),
+            favorites.swap(selectedResult.id, with: results[destinationIndex].id)
+        else { return }
         rebuildResults()
 
         if let reorderedIndex = results.firstIndex(where: { $0.id == selectedResult.id }) {

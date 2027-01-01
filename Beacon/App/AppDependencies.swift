@@ -16,11 +16,11 @@ struct AppDependencies {
 
     /// Named after the clipboard history, whose key was the first one in the keychain.
     nonisolated static var keychainService: String {
-#if DEBUG
+        #if DEBUG
         "com.dhkey.Beacon.ClipboardHistory.Debug"
-#else
+        #else
         "com.dhkey.Beacon.ClipboardHistory"
-#endif
+        #endif
     }
 
     init(
@@ -72,16 +72,16 @@ extension AppDependencies {
     }
 
     static func forCurrentProcess() -> AppDependencies {
-#if DEBUG
+        #if DEBUG
         let environment = ProcessInfo.processInfo.environment
         if environment["BEACON_UI_TESTING"] == "1" {
             return uiTesting(environment: environment)
         }
-#endif
+        #endif
         return AppDependencies()
     }
 
-#if DEBUG
+    #if DEBUG
     private static func uiTesting(environment: [String: String]) -> AppDependencies {
         let suiteName = "BeaconUITests"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -100,7 +100,8 @@ extension AppDependencies {
             extensionsDirectory: environment["BEACON_UI_TEST_EXTENSIONS_DIRECTORY"]
                 .map { URL(filePath: $0, directoryHint: .isDirectory) }
                 ?? temporaryDirectory.appending(path: "Extensions", directoryHint: .isDirectory),
-            extensionSettingsDirectory: temporaryDirectory.appending(path: "ExtensionSettings", directoryHint: .isDirectory),
+            extensionSettingsDirectory: temporaryDirectory.appending(
+                path: "ExtensionSettings", directoryHint: .isDirectory),
             loginService: InMemoryLoginService()
         )
     }
@@ -116,7 +117,7 @@ extension AppDependencies {
             status = .notRegistered
         }
     }
-#endif
+    #endif
 }
 
 extension SettingsView {

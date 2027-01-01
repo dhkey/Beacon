@@ -23,7 +23,8 @@ nonisolated final class EncryptionKey: Sendable {
         try saved.withLock { saved in
             if let saved { return saved.key }
             guard let id = readID(),
-                  let data = try keychain.key(withID: id) else { return nil }
+                let data = try keychain.key(withID: id)
+            else { return nil }
             let key = SymmetricKey(data: data)
             saved = Saved(id: id, key: key)
             return key

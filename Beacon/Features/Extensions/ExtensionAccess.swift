@@ -36,7 +36,8 @@ nonisolated struct ExtensionAccess: Sendable {
 
         if let application {
             guard ExtensionPermissions.isAllowedApplication(application),
-                  permissions.applications.contains(application) else {
+                permissions.applications.contains(application)
+            else {
                 throw ExtensionError.notPermitted("open items in “\(application)”")
             }
         } else {
@@ -53,10 +54,11 @@ nonisolated struct ExtensionAccess: Sendable {
     /// refused because applications use them to run commands.
     private func validateAddress(_ url: URL, target: String, application: String?) throws {
         guard application == nil,
-              url.scheme?.lowercased() == "https",
-              url.user == nil, url.password == nil, url.port == nil,
-              let host = url.host()?.lowercased(),
-              permissions.hosts.contains(host) else {
+            url.scheme?.lowercased() == "https",
+            url.user == nil, url.password == nil, url.port == nil,
+            let host = url.host()?.lowercased(),
+            permissions.hosts.contains(host)
+        else {
             throw ExtensionError.notPermitted("open “\(target.prefix(100))”")
         }
     }
@@ -67,12 +69,14 @@ nonisolated struct ExtensionAccess: Sendable {
         guard !path.isEmpty || !query.isEmpty else { return address }
         let names = path.isEmpty ? [] : path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard names.allSatisfy({ !["", ".", ".."].contains($0) }),
-              var components = URLComponents(url: address, resolvingAgainstBaseURL: false) else {
+            var components = URLComponents(url: address, resolvingAgainstBaseURL: false)
+        else {
             throw ExtensionError.notPermitted("send data to “\(path.prefix(100))”")
         }
         if !names.isEmpty {
             let root = components.percentEncodedPath
-            components.percentEncodedPath = (root.hasSuffix("/") ? String(root.dropLast()) : root)
+            components.percentEncodedPath =
+                (root.hasSuffix("/") ? String(root.dropLast()) : root)
                 + names.map { "/" + encoded($0) }.joined()
         }
         if !query.isEmpty {

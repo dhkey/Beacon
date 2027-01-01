@@ -53,8 +53,9 @@ struct ExtensionSenderTests {
                 return (422, ["X-Kind": "Echo"], "Hi!")
             }
         )
-        #expect(try await sender.send(ExtensionRequest(settingID: "webhook", body: Data("{}".utf8)))
-            == .init(status: 422, headers: ["x-kind": "Echo"], text: "Hi!"))
+        #expect(
+            try await sender.send(ExtensionRequest(settingID: "webhook", body: Data("{}".utf8)))
+                == .init(status: 422, headers: ["x-kind": "Echo"], text: "Hi!"))
         for settingID in ["token", "other"] {
             await #expect(throws: ExtensionError.self) { try await sender.send(ExtensionRequest(settingID: settingID)) }
         }
@@ -62,10 +63,13 @@ struct ExtensionSenderTests {
 
     @Test func scriptsChooseTheMethodPathAndQuery() async throws {
         let sender = ExtensionSender { request in
-            #expect(request == ExtensionRequest(
-                settingID: "api", method: .put, path: "items/7", query: ["limit": "5", "all": "true", "q": "a b"],
-                body: Data(#"{"done":true}"#.utf8)
-            ))
+            #expect(
+                request
+                    == ExtensionRequest(
+                        settingID: "api", method: .put, path: "items/7",
+                        query: ["limit": "5", "all": "true", "q": "a b"],
+                        body: Data(#"{"done":true}"#.utf8)
+                    ))
             return .init(status: 200, text: "ok")
         }
         let items = try await evaluate(
@@ -188,12 +192,15 @@ struct ExtensionSenderTests {
         }
         #expect(try address("https://example.com/hook?key=1", "") == "https://example.com/hook?key=1")
         #expect(try address("https://example.com", "api/items") == "https://example.com/api/items")
-        #expect(try address("https://example.com/v2/", "items", ["pg[limit]": "1&a=b+c"])
-            == "https://example.com/v2/items?pg%5Blimit%5D=1%26a%3Db%2Bc")
-        #expect(try address("https://example.com/v2?key=1", "items", ["a": "b"])
-            == "https://example.com/v2/items?key=1&a=b")
-        #expect(try address("https://example.com/v2", "%2e%2e/a?b#c@d:1\\е")
-            == "https://example.com/v2/%252e%252e/a%3Fb%23c%40d%3A1%5C%D0%B5")
+        #expect(
+            try address("https://example.com/v2/", "items", ["pg[limit]": "1&a=b+c"])
+                == "https://example.com/v2/items?pg%5Blimit%5D=1%26a%3Db%2Bc")
+        #expect(
+            try address("https://example.com/v2?key=1", "items", ["a": "b"])
+                == "https://example.com/v2/items?key=1&a=b")
+        #expect(
+            try address("https://example.com/v2", "%2e%2e/a?b#c@d:1\\е")
+                == "https://example.com/v2/%252e%252e/a%3Fb%23c%40d%3A1%5C%D0%B5")
         for path in ["/items", "//evil.example.org", "../admin", "items/../../admin", "items/.", "items/"] {
             #expect(throws: ExtensionError.self) { try address("https://example.com/v2", path) }
         }
@@ -201,7 +208,9 @@ struct ExtensionSenderTests {
 
     @Test func secretsGoAfterTheirAuthenticationScheme() async throws {
         let sender = ExtensionSender.sending(
-            with: [.webhook, .init(id: "token", title: "Token", type: .secret, header: "Authorization", scheme: "Token")],
+            with: [
+                .webhook, .init(id: "token", title: "Token", type: .secret, header: "Authorization", scheme: "Token")
+            ],
             values: ["webhook": Self.address, "token": "s3cret"],
             session: StubProtocol.session { request in
                 #expect(request.httpMethod == "GET")
@@ -275,17 +284,19 @@ struct ExtensionSenderTests {
         let manifest = ExtensionManifest.live(
             settings: [.server], permissions: ExtensionPermissions(servers: ["api.example.com"], request: true)
         )
-        let manager = try await sandbox.installedManager(manifest, script: """
-            beacon.registerCommand("run", () => {
-              try {
-                beacon.requestAll([{ setting: "server", path: "a" }, { setting: "server", path: "b" }]);
-              } catch {}
-              try {
-                beacon.save("failed");
-              } catch {}
-              return [{ title: beacon.request("server", { path: "c" }).text, action: { type: "close" } }];
-            });
-            """)
+        let manager = try await sandbox.installedManager(
+            manifest,
+            script: """
+                beacon.registerCommand("run", () => {
+                  try {
+                    beacon.requestAll([{ setting: "server", path: "a" }, { setting: "server", path: "b" }]);
+                  } catch {}
+                  try {
+                    beacon.save("failed");
+                  } catch {}
+                  return [{ title: beacon.request("server", { path: "c" }).text, action: { type: "close" } }];
+                });
+                """)
         let installedExtension = try #require(await manager.installedExtension(withID: "test"))
         let storage = await manager.storage(ofExtension: "test")
         let started = Mutex<[String]>([])

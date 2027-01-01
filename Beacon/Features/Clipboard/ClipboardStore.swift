@@ -10,11 +10,11 @@ actor ClipboardStore {
     }
 
     nonisolated static var defaultDirectory: URL {
-#if DEBUG
+        #if DEBUG
         URL.applicationSupportDirectory.appending(path: "Beacon/Debug", directoryHint: .isDirectory)
-#else
+        #else
         URL.applicationSupportDirectory.appending(path: "Beacon", directoryHint: .isDirectory)
-#endif
+        #endif
     }
 
     nonisolated let directory: URL
@@ -89,7 +89,8 @@ actor ClipboardStore {
 
     private func encryptedEntries() throws -> [Entry]? {
         guard try key.load() != nil, let data = read(indexURL),
-              let entries = try? JSONDecoder().decode([Entry].self, from: data) else { return nil }
+            let entries = try? JSONDecoder().decode([Entry].self, from: data)
+        else { return nil }
         return entries.filter {
             $0.image == nil || FileManager.default.fileExists(atPath: imageURL($0.id).path)
         }
@@ -103,7 +104,8 @@ actor ClipboardStore {
             let source: ClipboardHistory.Source?
         }
         guard let data = try? Data(contentsOf: unencryptedURL),
-              let texts = try? JSONDecoder().decode([SavedText].self, from: data) else { return [] }
+            let texts = try? JSONDecoder().decode([SavedText].self, from: data)
+        else { return [] }
         return texts.map { Entry(id: $0.id, content: .text($0.text), date: $0.date, source: $0.source) }
     }
 

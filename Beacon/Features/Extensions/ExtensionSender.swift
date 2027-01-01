@@ -33,7 +33,8 @@ nonisolated struct ExtensionSender: Sendable {
         ExtensionSender { extensionRequest in
             let settingID = extensionRequest.settingID
             guard settings.contains(where: { $0.id == settingID && $0.type == .url }),
-                  let address = values[settingID].flatMap(URL.init) else {
+                let address = values[settingID].flatMap(URL.init)
+            else {
                 throw ExtensionError.request("The extension has no address for “\(settingID)” in its settings.")
             }
             let url = try ExtensionAccess.address(
@@ -113,7 +114,8 @@ nonisolated struct ExtensionSender: Sendable {
             for (index, request) in requests.enumerated() {
                 group.addTask {
                     do {
-                        let response = try await response(to: request, seconds: min(request.timeout ?? seconds, seconds))
+                        let response = try await response(
+                            to: request, seconds: min(request.timeout ?? seconds, seconds))
                         return (index, .success(response))
                     } catch {
                         return (index, .failure(error))

@@ -17,11 +17,12 @@ nonisolated struct TerminalCommandReader {
     private var lastCommand = ""
 
     func command(on screen: TerminalScreen) -> String {
-        let typed: String? = switch state {
-        case .starting(let typed): typed
-        case .typing(let start) where !screen.isAlternate: Self.text(from: start, on: screen)
-        default: nil
-        }
+        let typed: String? =
+            switch state {
+            case .starting(let typed): typed
+            case .typing(let start) where !screen.isAlternate: Self.text(from: start, on: screen)
+            default: nil
+            }
         return typed.flatMap { $0.isEmpty ? nil : $0 } ?? lastCommand
     }
 

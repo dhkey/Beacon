@@ -34,7 +34,8 @@ struct LauncherKeyCommands: ViewModifier {
 
     private func move(by offset: Int, _ keyPress: KeyPress) -> KeyPress.Result {
         if model.isEditingLongText, model.optionsMenu == nil, !model.isSettingsButtonSelected, model.selectedIndex == 0,
-           canMoveInsertionPoint(by: offset) {
+            canMoveInsertionPoint(by: offset)
+        {
             return .ignored
         }
         if keyPress.modifiers.contains(.option), model.optionsMenu == nil, model.canReorderFavoriteForSelection {
@@ -47,8 +48,9 @@ struct LauncherKeyCommands: ViewModifier {
 
     private func moveToButton(by offset: Int, _ keyPress: KeyPress) -> KeyPress.Result {
         guard model.optionsMenu == nil,
-              keyPress.modifiers.isDisjoint(with: [.command, .option, .shift, .control]),
-              model.selectedExtensionButton != nil || isInsertionPointAtEnd else { return .ignored }
+            keyPress.modifiers.isDisjoint(with: [.command, .option, .shift, .control]),
+            model.selectedExtensionButton != nil || isInsertionPointAtEnd
+        else { return .ignored }
         return model.moveExtensionButtonSelection(by: offset) ? .handled : .ignored
     }
 
@@ -81,8 +83,10 @@ struct LauncherKeyCommands: ViewModifier {
                 return .handled
             }
         }
-        guard model.optionsMenu != nil || model.isSettingsButtonSelected || model.selectedExtensionButton != nil
-                || model.isQueryBlank || model.isEditingLongText else {
+        guard
+            model.optionsMenu != nil || model.isSettingsButtonSelected || model.selectedExtensionButton != nil
+                || model.isQueryBlank || model.isEditingLongText
+        else {
             return .ignored
         }
         model.runSelected()
@@ -92,7 +96,8 @@ struct LauncherKeyCommands: ViewModifier {
     private func toggleOptions(_ keyPress: KeyPress) -> KeyPress.Result {
         // SwiftUI reports the letter without ⌘, which is not a Latin one in layouts such as Ukrainian.
         guard keyPress.modifiers.contains(.command),
-              keyPress.key == "k" || NSApp.currentEvent?.characters == "k" else { return .ignored }
+            keyPress.key == "k" || NSApp.currentEvent?.characters == "k"
+        else { return .ignored }
         model.toggleOptions()
         return .handled
     }

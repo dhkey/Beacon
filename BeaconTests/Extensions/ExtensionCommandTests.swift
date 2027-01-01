@@ -46,18 +46,19 @@ struct ExtensionCommandTests {
     }
 
     @Test func itemsListTheOptionsOfTheirExtensionFirst() async throws {
-        let manager = try sandbox.installedManager(script: """
-            beacon.registerCommand("open-recent", () => [
-              {
-                title: "Alpha",
-                action: { type: "open", target: "/tmp/alpha", application: "com.example.editor" },
-                options: [
-                  { title: "Open on Example", icon: { symbol: "globe" }, action: { type: "open", target: "https://example.com/alpha" } },
-                ],
-              },
-              { title: "Beta", action: { type: "open", target: "https://example.com/beta" } },
-            ]);
-            """)
+        let manager = try sandbox.installedManager(
+            script: """
+                beacon.registerCommand("open-recent", () => [
+                  {
+                    title: "Alpha",
+                    action: { type: "open", target: "/tmp/alpha", application: "com.example.editor" },
+                    options: [
+                      { title: "Open on Example", icon: { symbol: "globe" }, action: { type: "open", target: "https://example.com/alpha" } },
+                    ],
+                  },
+                  { title: "Beta", action: { type: "open", target: "https://example.com/beta" } },
+                ]);
+                """)
         let workspace = WorkspaceSpy()
         let model = LauncherModel(
             defaults: isolatedDefaults(named: #function),
@@ -79,15 +80,16 @@ struct ExtensionCommandTests {
     }
 
     @Test func actionsShowTheirItemsAndEscapeReturnsToTheList() async throws {
-        let manager = try sandbox.installedManager(script: """
-            beacon.registerCommand("open-recent", () => ["Alpha", "Beta"].map((title) => (
-              { title, action: { type: "run", action: "start", argument: title } }
-            )));
-            beacon.registerAction("start", (title) => {
-              if (title === "Beta") throw new Error("no luck");
-              return [{ title: `Started ${title}`, action: { type: "close" } }];
-            });
-            """)
+        let manager = try sandbox.installedManager(
+            script: """
+                beacon.registerCommand("open-recent", () => ["Alpha", "Beta"].map((title) => (
+                  { title, action: { type: "run", action: "start", argument: title } }
+                )));
+                beacon.registerAction("start", (title) => {
+                  if (title === "Beta") throw new Error("no luck");
+                  return [{ title: `Started ${title}`, action: { type: "close" } }];
+                });
+                """)
         let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
         var dismissalCount = 0
         model.onDismiss = { dismissalCount += 1 }
@@ -117,12 +119,13 @@ struct ExtensionCommandTests {
     }
 
     @Test func leavingARunningActionIgnoresItsOutcome() async throws {
-        let manager = try sandbox.installedManager(script: """
-            beacon.registerCommand("open-recent", () => [
-              { title: "Alpha", action: { type: "run", action: "start" } },
-            ]);
-            beacon.registerAction("start", () => [{ title: "Started", action: { type: "close" } }]);
-            """)
+        let manager = try sandbox.installedManager(
+            script: """
+                beacon.registerCommand("open-recent", () => [
+                  { title: "Alpha", action: { type: "run", action: "start" } },
+                ]);
+                beacon.registerAction("start", () => [{ title: "Started", action: { type: "close" } }]);
+                """)
         let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
         model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
         try await waitUntilLoaded(model)
@@ -138,17 +141,18 @@ struct ExtensionCommandTests {
 
     @Test func choosingAnItemAgainDoesNotRepeatItsRunningAction() async throws {
         let end = sandbox.root.appending(path: "end")
-        let manager = try sandbox.installedManager(script: """
-            beacon.registerCommand("open-recent", () => [
-              { title: "Alpha", action: { type: "run", action: "start", argument: "Alpha" } },
-            ]);
-            beacon.registerAction("start", () => {
-              const runs = (beacon.load() ?? 0) + 1;
-              beacon.save(runs);
-              while (!beacon.fileExists("\(end.path)"));
-              return [{ title: `Run ${runs}`, action: { type: "close" } }];
-            });
-            """)
+        let manager = try sandbox.installedManager(
+            script: """
+                beacon.registerCommand("open-recent", () => [
+                  { title: "Alpha", action: { type: "run", action: "start", argument: "Alpha" } },
+                ]);
+                beacon.registerAction("start", () => {
+                  const runs = (beacon.load() ?? 0) + 1;
+                  beacon.save(runs);
+                  while (!beacon.fileExists("\(end.path)"));
+                  return [{ title: `Run ${runs}`, action: { type: "close" } }];
+                });
+                """)
         let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
         model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
         try await waitUntilLoaded(model)
@@ -178,19 +182,20 @@ struct ExtensionCommandTests {
     @Test func runningActionsShowTheirProgress() async throws {
         let step = sandbox.root.appending(path: "step")
         let end = sandbox.root.appending(path: "end")
-        let manager = try sandbox.installedManager(script: """
-            const item = (title) => ({ title, action: { type: "close" } });
-            beacon.registerCommand("open-recent", () => [
-              { title: "Alpha", action: { type: "run", action: "start" } },
-            ]);
-            beacon.registerAction("start", () => {
-              beacon.show([item("Half"), item("Other")]);
-              while (!beacon.fileExists("\(step.path)"));
-              beacon.show([item("Almost"), item("Other")]);
-              while (!beacon.fileExists("\(end.path)"));
-              return [item("Done"), item("Other")];
-            });
-            """)
+        let manager = try sandbox.installedManager(
+            script: """
+                const item = (title) => ({ title, action: { type: "close" } });
+                beacon.registerCommand("open-recent", () => [
+                  { title: "Alpha", action: { type: "run", action: "start" } },
+                ]);
+                beacon.registerAction("start", () => {
+                  beacon.show([item("Half"), item("Other")]);
+                  while (!beacon.fileExists("\(step.path)"));
+                  beacon.show([item("Almost"), item("Other")]);
+                  while (!beacon.fileExists("\(end.path)"));
+                  return [item("Done"), item("Other")];
+                });
+                """)
         let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
         model.runExtensionCommand(extensionID: "test", commandID: "open-recent")
         try await waitUntilLoaded(model)
@@ -263,12 +268,13 @@ struct ExtensionCommandTests {
     }
 
     @Test func launcherIsReleasedWhileACommandRuns() async throws {
-        let manager = try sandbox.installedManager(script: """
-            beacon.registerCommand("open-recent", () => {
-              beacon.show([{ title: "Alpha", action: { type: "close" } }]);
-              return [{ title: "Beta", action: { type: "close" } }];
-            });
-            """)
+        let manager = try sandbox.installedManager(
+            script: """
+                beacon.registerCommand("open-recent", () => {
+                  beacon.show([{ title: "Alpha", action: { type: "close" } }]);
+                  return [{ title: "Beta", action: { type: "close" } }];
+                });
+                """)
         weak var releasedModel: LauncherModel?
         do {
             let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
@@ -279,9 +285,10 @@ struct ExtensionCommandTests {
     }
 
     @Test func failingExtensionCommandShowsItsError() async throws {
-        let manager = try sandbox.installedManager(script: """
-            beacon.registerCommand("open-recent", () => { throw new Error("no recent items"); });
-            """)
+        let manager = try sandbox.installedManager(
+            script: """
+                beacon.registerCommand("open-recent", () => { throw new Error("no recent items"); });
+                """)
         let model = LauncherModel(defaults: isolatedDefaults(named: #function), extensions: manager)
 
         model.runExtensionCommand(extensionID: "test", commandID: "open-recent")

@@ -25,11 +25,12 @@ struct UpdateLauncherTests {
         try await waitUntil { updater.release != nil }
 
         model.query = ""
-        #expect(model.results.map(\.id) == [
-            LauncherResultID.settings,
-            "command:applications",
-            LauncherResultID.update
-        ])
+        #expect(
+            model.results.map(\.id) == [
+                LauncherResultID.settings,
+                "command:applications",
+                LauncherResultID.update
+            ])
         #expect(model.results.last?.title == "Beacon 1.5.0 is available")
         #expect(model.results.last?.subtitle == "Press Return to update and relaunch Beacon")
         #expect(model.results.last?.target == .update)
@@ -53,9 +54,10 @@ struct UpdateLauncherTests {
         #expect(model.isShowingUpdateNotice)
 
         model.openChangelog()
-        #expect(workspace.openedURLs == [
-            URL(string: "https://github.com/dhkey/Beacon/blob/v1.5.0/CHANGELOG.md")!
-        ])
+        #expect(
+            workspace.openedURLs == [
+                URL(string: "https://github.com/dhkey/Beacon/blob/v1.5.0/CHANGELOG.md")!
+            ])
         #expect(dismissCount == 1)
 
         updater.markUpdateAsSeen()

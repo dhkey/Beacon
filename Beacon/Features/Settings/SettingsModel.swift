@@ -90,13 +90,14 @@ final class SettingsModel {
     }
 
     private func controls(of installedExtension: InstalledExtension) -> [SettingsControl] {
-        (installedExtension.hasLiveCommands ? [.liveCommandTrigger] : []) + installedExtension.settings.flatMap { setting in
-            [
-                .removeExtensionSetting(id: setting.id),
-                .extensionSetting(id: setting.id),
-                .saveExtensionSetting(id: setting.id)
-            ]
-        }
+        (installedExtension.hasLiveCommands ? [.liveCommandTrigger] : [])
+            + installedExtension.settings.flatMap { setting in
+                [
+                    .removeExtensionSetting(id: setting.id),
+                    .extensionSetting(id: setting.id),
+                    .saveExtensionSetting(id: setting.id)
+                ]
+            }
     }
 
     var extensionsWithSettings: [InstalledExtension] {
@@ -121,7 +122,8 @@ final class SettingsModel {
     func openSettings(ofExtension id: String) {
         open(.extensions)
         openExtensionID = id
-        selectedControl = firstMissingSetting.map { .extensionSetting(id: $0.id) } ?? openExtension.flatMap { controls(of: $0).first }
+        selectedControl =
+            firstMissingSetting.map { .extensionSetting(id: $0.id) } ?? openExtension.flatMap { controls(of: $0).first }
     }
 
     /// Returns `false` when there is nothing to go back to.
@@ -162,7 +164,8 @@ final class SettingsModel {
         case .removeExtensionSetting(let id): savedValue(of: id) != nil
         case .update: !updater.isBusy
         case .theme, .shortcut, .openAtLogin, .manageExtensions, .extensionSettings, .liveCommandTrigger,
-             .extensionSetting, .clipboardHistory, .automaticUpdates: true
+            .extensionSetting, .clipboardHistory, .automaticUpdates:
+            true
         }
     }
 
@@ -254,7 +257,8 @@ extension SettingsModel {
     /// Continues with the next setting that needs a value.
     private func saveTypedValue(of settingID: String) {
         guard !typedValue(of: settingID).isEmpty,
-              let setting = openExtension?.settings.first(where: { $0.id == settingID }) else { return }
+            let setting = openExtension?.settings.first(where: { $0.id == settingID })
+        else { return }
         guard let value = ExtensionSettings.value(from: typedValue(of: settingID), for: setting.type) else {
             settingErrors[settingID] = Self.invalidValueMessage(for: setting.type)
             return

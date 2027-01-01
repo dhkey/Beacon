@@ -31,8 +31,8 @@ final class ApplicationIndex {
     private let loadIcon: @Sendable (URL) -> NSImage
 
     init(
-        discoverApplications: @escaping @Sendable () -> [InstalledApplication]
-            = ApplicationDiscovery.installedApplications,
+        discoverApplications: @escaping @Sendable () -> [InstalledApplication] = ApplicationDiscovery
+            .installedApplications,
         loadIcon: @escaping @Sendable (URL) -> NSImage = ApplicationIcon.load
     ) {
         self.discoverApplications = discoverApplications

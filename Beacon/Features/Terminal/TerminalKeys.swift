@@ -15,16 +15,20 @@ enum TerminalKeys {
     static func input(for event: NSEvent, usesApplicationCursorKeys: Bool) -> String? {
         let modifiers = event.modifierFlags
         if let specialKey = event.specialKey,
-           let input = input(for: specialKey, modifiers: modifiers, usesApplicationCursorKeys: usesApplicationCursorKeys) {
+            let input = input(
+                for: specialKey, modifiers: modifiers, usesApplicationCursorKeys: usesApplicationCursorKeys)
+        {
             return input
         }
         guard let characters = event.characters, !characters.isEmpty,
-              !characters.unicodeScalars.contains(where: { (0xF700...0xF8FF).contains($0.value) }) else { return nil }
+            !characters.unicodeScalars.contains(where: { (0xF700...0xF8FF).contains($0.value) })
+        else { return nil }
         return characters
     }
 
     static func input(forPasted text: String, isBracketed: Bool) -> String {
-        let text = text
+        let text =
+            text
             .replacingOccurrences(of: "\r\n", with: "\r")
             .replacingOccurrences(of: "\n", with: "\r")
             // Otherwise pasted text could end the brackets itself and press keys.

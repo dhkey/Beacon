@@ -110,7 +110,8 @@ struct TerminalScreenTests {
         #expect(screen("\u{1B}]0;title\u{7}a\u{1B}Pzz\u{1B}\\b\u{1B}[0%mc\u{1B}[>4;2md").lines.first == "abcd")
         var generator = SystemRandomNumberGenerator()
         var random = TerminalScreen(size: TerminalSize(columns: 7, rows: 3))
-        let pieces = ["\u{1B}[", "\u{1B}", ";", "9", "2", "?", "漢", "é", "\u{301}", "\n", "\r", "\t", "\u{8}"]
+        let pieces =
+            ["\u{1B}[", "\u{1B}", ";", "9", "2", "?", "漢", "é", "\u{301}", "\n", "\r", "\t", "\u{8}"]
             + "@ABCDEFGHIJKLMPSTXZ`abcdefghlmnrsu78DM()#".map(String.init)
         for _ in 0..<20_000 {
             random.write(pieces.randomElement(using: &generator)!)

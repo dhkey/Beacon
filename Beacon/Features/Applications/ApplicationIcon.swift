@@ -11,15 +11,16 @@ nonisolated enum ApplicationIcon {
         let icon = NSWorkspace.shared.icon(forFile: url.resolvingSymlinksInPath().path)
         let pixelSize = pointSize * scale
         guard let colorSpace = CGColorSpace(name: CGColorSpace.displayP3),
-              let context = CGContext(
-                  data: nil,
-                  width: pixelSize,
-                  height: pixelSize,
-                  bitsPerComponent: 8,
-                  bytesPerRow: 0,
-                  space: colorSpace,
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return icon }
+            let context = CGContext(
+                data: nil,
+                width: pixelSize,
+                height: pixelSize,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        else { return icon }
 
         let graphicsContext = NSGraphicsContext(cgContext: context, flipped: false)
         graphicsContext.imageInterpolation = .high

@@ -17,7 +17,8 @@ extension Updater {
         guard let signature = Data(base64Encoded: text) else { throw UpdateError.invalidReleaseSignature }
         let isTrusted = publicKeys.contains { publicKey in
             guard let data = Data(base64Encoded: publicKey),
-                  let key = try? Curve25519.Signing.PublicKey(rawRepresentation: data) else { return false }
+                let key = try? Curve25519.Signing.PublicKey(rawRepresentation: data)
+            else { return false }
             return key.isValidSignature(signature, for: archive)
         }
         guard isTrusted else { throw UpdateError.invalidReleaseSignature }

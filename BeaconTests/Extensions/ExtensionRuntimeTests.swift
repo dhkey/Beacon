@@ -20,26 +20,34 @@ struct ExtensionRuntimeTests {
             try ExtensionRuntime.runCommand("missing", source: ExtensionScript.recentItems, access: access)
         }
         #expect(throws: ExtensionError.self) {
-            try ExtensionRuntime.runCommand("broken", source: """
-                beacon.registerCommand("broken", () => { throw new Error("boom"); });
-                """, access: access)
+            try ExtensionRuntime.runCommand(
+                "broken",
+                source: """
+                    beacon.registerCommand("broken", () => { throw new Error("boom"); });
+                    """, access: access)
         }
         #expect(throws: ExtensionError.self) {
-            try ExtensionRuntime.runCommand("unsupported", source: """
-                beacon.registerCommand("unsupported", () => [{ title: "Run", action: { type: "shell" } }]);
-                """, access: access)
+            try ExtensionRuntime.runCommand(
+                "unsupported",
+                source: """
+                    beacon.registerCommand("unsupported", () => [{ title: "Run", action: { type: "shell" } }]);
+                    """, access: access)
         }
-        #expect((try? ExtensionRuntime.runCommand("empty", source: """
-            beacon.registerCommand("empty", () => undefined);
-            """, access: access)) == [])
+        #expect(
+            (try? ExtensionRuntime.runCommand(
+                "empty",
+                source: """
+                    beacon.registerCommand("empty", () => undefined);
+                    """, access: access)) == [])
     }
 
     @MainActor
     @Test(arguments: ["open-recent", "missing", "broken"])
     func runtimeReleasesTheScriptAfterARun(commandID: String) async throws {
-        let script = ExtensionScript.recentItems + """
-            beacon.registerCommand("broken", () => { throw new Error("boom"); });
-            """
+        let script =
+            ExtensionScript.recentItems + """
+                beacon.registerCommand("broken", () => { throw new Error("boom"); });
+                """
         weak var releasedWithScript: ReleaseProbe?
         autoreleasepool {
             let probe = ReleaseProbe()
@@ -56,14 +64,16 @@ struct ExtensionRuntimeTests {
 
     @Test func scriptsShowItemsBeforeTheyFinish() throws {
         let shown = Mutex<[[String]]>([])
-        let items = try ExtensionRuntime.runCommand("count", source: """
-            beacon.registerCommand("count", () => {
-              const item = (title) => ({ title, action: { type: "close" } });
-              beacon.show([item("1")]);
-              beacon.show([item("1"), item("2")]);
-              return [item("3")];
-            });
-            """, access: access, show: { items in shown.withLock { $0.append(items.map(\.title)) } })
+        let items = try ExtensionRuntime.runCommand(
+            "count",
+            source: """
+                beacon.registerCommand("count", () => {
+                  const item = (title) => ({ title, action: { type: "close" } });
+                  beacon.show([item("1")]);
+                  beacon.show([item("1"), item("2")]);
+                  return [item("3")];
+                });
+                """, access: access, show: { items in shown.withLock { $0.append(items.map(\.title)) } })
 
         #expect(shown.withLock { $0 } == [["1"], ["1", "2"]])
         #expect(items.map(\.title) == ["3"])
@@ -77,9 +87,11 @@ struct ExtensionRuntimeTests {
             #"{ title: "No action" }"#
         ] {
             #expect(throws: ExtensionError.self) {
-                try ExtensionRuntime.runCommand("show", source: """
-                    beacon.registerCommand("show", () => { beacon.show([\(item)]); return []; });
-                    """, access: access, show: { _ in shown.withLock { $0 += 1 } })
+                try ExtensionRuntime.runCommand(
+                    "show",
+                    source: """
+                        beacon.registerCommand("show", () => { beacon.show([\(item)]); return []; });
+                        """, access: access, show: { _ in shown.withLock { $0 += 1 } })
             }
         }
         #expect(shown.withLock { $0 } == 0)
@@ -91,35 +103,41 @@ struct ExtensionRuntimeTests {
         let textURL = directory.appending(path: "notes.txt")
         try "Gamma".write(to: textURL, atomically: true, encoding: .utf8)
         let databaseURL = directory.appending(path: "state.db")
-        try createSQLiteDatabase(at: databaseURL, running: """
-            CREATE TABLE items (name TEXT, position INTEGER);
-            INSERT INTO items VALUES ('Delta', 2), ('Epsilon', 1);
-            """)
+        try createSQLiteDatabase(
+            at: databaseURL,
+            running: """
+                CREATE TABLE items (name TEXT, position INTEGER);
+                INSERT INTO items VALUES ('Delta', 2), ('Epsilon', 1);
+                """)
 
-        let items = try ExtensionRuntime.runCommand("read", source: """
-            beacon.registerCommand("read", () => {
-              const rows = beacon.querySQLite("\(databaseURL.path)", "SELECT name FROM items ORDER BY position");
-              const names = [beacon.readFile("\(textURL.path)"), ...rows.map((row) => row.name)];
-              if (beacon.readFile("\(directory.path)/missing.txt") !== null) names.push("unexpected");
-              if (!beacon.fileExists("\(textURL.path)")) names.push("unexpected");
-              return names.map((name) => ({ title: name, action: { type: "open", target: "/" } }));
-            });
-            """, access: access(home: directory))
+        let items = try ExtensionRuntime.runCommand(
+            "read",
+            source: """
+                beacon.registerCommand("read", () => {
+                  const rows = beacon.querySQLite("\(databaseURL.path)", "SELECT name FROM items ORDER BY position");
+                  const names = [beacon.readFile("\(textURL.path)"), ...rows.map((row) => row.name)];
+                  if (beacon.readFile("\(directory.path)/missing.txt") !== null) names.push("unexpected");
+                  if (!beacon.fileExists("\(textURL.path)")) names.push("unexpected");
+                  return names.map((name) => ({ title: name, action: { type: "open", target: "/" } }));
+                });
+                """, access: access(home: directory))
 
         #expect(items.map(\.title) == ["Gamma", "Epsilon", "Delta"])
     }
 
     @Test func sqliteErrorsCanBeCaughtByTheScript() throws {
-        let items = try ExtensionRuntime.runCommand("query", source: """
-            beacon.registerCommand("query", () => {
-              try {
-                beacon.querySQLite("/nonexistent/state.db", "SELECT 1");
-                return [];
-              } catch (error) {
-                return [{ title: "caught", action: { type: "open", target: "/" } }];
-              }
-            });
-            """, access: access)
+        let items = try ExtensionRuntime.runCommand(
+            "query",
+            source: """
+                beacon.registerCommand("query", () => {
+                  try {
+                    beacon.querySQLite("/nonexistent/state.db", "SELECT 1");
+                    return [];
+                  } catch (error) {
+                    return [{ title: "caught", action: { type: "open", target: "/" } }];
+                  }
+                });
+                """, access: access)
 
         #expect(items.map(\.title) == ["caught"])
     }
@@ -131,16 +149,18 @@ struct ExtensionRuntimeTests {
         try createSQLiteDatabase(at: databaseURL, running: "CREATE TABLE items (name TEXT)")
         let copyURL = directory.appending(path: "copy.db")
 
-        let items = try ExtensionRuntime.runCommand("query", source: """
-            beacon.registerCommand("query", () => {
-              try {
-                beacon.querySQLite("\(databaseURL.path)", "VACUUM INTO '\(copyURL.path)'");
-                return [];
-              } catch (error) {
-                return [{ title: String(error.message), action: { type: "open", target: "/" } }];
-              }
-            });
-            """, access: access(home: directory))
+        let items = try ExtensionRuntime.runCommand(
+            "query",
+            source: """
+                beacon.registerCommand("query", () => {
+                  try {
+                    beacon.querySQLite("\(databaseURL.path)", "VACUUM INTO '\(copyURL.path)'");
+                    return [];
+                  } catch (error) {
+                    return [{ title: String(error.message), action: { type: "open", target: "/" } }];
+                  }
+                });
+                """, access: access(home: directory))
 
         #expect(items.map(\.title) == ["Only statements that read the database are allowed."])
         #expect(!FileManager.default.fileExists(atPath: copyURL.path))
@@ -157,13 +177,15 @@ struct ExtensionRuntimeTests {
 
     @Test func optionsMayOpenOnlyWhatThePermissionsList() {
         #expect(throws: ExtensionError.self) {
-            try ExtensionRuntime.runCommand("open-recent", source: """
-                beacon.registerCommand("open-recent", () => [{
-                  title: "Alpha",
-                  action: { type: "open", target: "https://example.com/alpha" },
-                  options: [{ title: "Elsewhere", action: { type: "open", target: "https://example.org/alpha" } }],
-                }]);
-                """, access: access)
+            try ExtensionRuntime.runCommand(
+                "open-recent",
+                source: """
+                    beacon.registerCommand("open-recent", () => [{
+                      title: "Alpha",
+                      action: { type: "open", target: "https://example.com/alpha" },
+                      options: [{ title: "Elsewhere", action: { type: "open", target: "https://example.org/alpha" } }],
+                    }]);
+                    """, access: access)
         }
     }
 
@@ -178,7 +200,8 @@ struct ExtensionRuntimeTests {
         #expect(try run("{ title: 'a', action: { type: 'paste', text: 'a' } }").map(\.action) == [.paste("a")])
         #expect(throws: ExtensionError.self) { try run("{ title: 'a', action: { type: 'paste', text: 'b' } }") }
         #expect(throws: ExtensionError.self) {
-            try run("""
+            try run(
+                """
                 { title: 'a', action: { type: 'copy', text: 'a' }, \
                 options: [{ title: 'a', action: { type: 'paste', text: 'b' } }] }
                 """)

@@ -33,7 +33,8 @@ final class ClipboardResults {
         let paste = ResultOption(title: "Paste", symbolName: "arrow.down.doc", action: .pasteClipboardEntry(entry))
         return (entry.image == nil ? [] : [paste]) + [
             ResultOption(title: "Copy", symbolName: "doc.on.doc", action: .copyClipboardEntry(entry)),
-            ResultOption(title: "Delete", symbolName: "trash", isDestructive: true, action: .removeClipboardEntry(entry))
+            ResultOption(
+                title: "Delete", symbolName: "trash", isDestructive: true, action: .removeClipboardEntry(entry))
         ]
     }
 

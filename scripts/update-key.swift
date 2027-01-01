@@ -5,6 +5,7 @@
 //   scripts/update-key.swift generate [name]     Creates a key and prints its public key.
 //   scripts/update-key.swift sign <file> [name]  Writes <file>.sig and prints the public key that verifies it.
 
+// swift-format-ignore
 import CryptoKit
 import Foundation
 import Security
@@ -32,16 +33,18 @@ func generate(name: String) throws -> String {
     guard status == errSecSuccess, let access else { throw Failure("protect the key", status) }
 
     let key = Curve25519.Signing.PrivateKey()
-    status = SecItemAdd([
-        kSecClass: kSecClassGenericPassword,
-        kSecAttrService: service,
-        kSecAttrLabel: service,
-        kSecAttrAccount: name,
-        kSecAttrAccess: access,
-        kSecValueData: key.rawRepresentation.base64EncodedData()
-    ] as CFDictionary, nil)
+    status = SecItemAdd(
+        [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrLabel: service,
+            kSecAttrAccount: name,
+            kSecAttrAccess: access,
+            kSecValueData: key.rawRepresentation.base64EncodedData()
+        ] as CFDictionary, nil)
     if status == errSecDuplicateItem {
-        throw Failure("The keychain already has a key named \"\(name)\". Choose another name; existing keys are never replaced.")
+        throw Failure(
+            "The keychain already has a key named \"\(name)\". Choose another name; existing keys are never replaced.")
     }
     guard status == errSecSuccess else { throw Failure("save the key", status) }
     return key.publicKey.rawRepresentation.base64EncodedString()
@@ -51,18 +54,20 @@ func sign(_ fileURL: URL, name: String) throws -> String {
     let file = try Data(contentsOf: fileURL)
 
     var item: CFTypeRef?
-    let status = SecItemCopyMatching([
-        kSecClass: kSecClassGenericPassword,
-        kSecAttrService: service,
-        kSecAttrAccount: name,
-        kSecReturnData: true
-    ] as CFDictionary, &item)
+    let status = SecItemCopyMatching(
+        [
+            kSecClass: kSecClassGenericPassword,
+            kSecAttrService: service,
+            kSecAttrAccount: name,
+            kSecReturnData: true
+        ] as CFDictionary, &item)
     guard status == errSecSuccess, let data = item as? Data else {
         throw Failure("read the key named \"\(name)\"", status)
     }
     let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     guard let rawKey = Data(base64Encoded: text),
-          let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: rawKey) else {
+        let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: rawKey)
+    else {
         throw Failure("The keychain item named \"\(name)\" does not contain a signing key.")
     }
 

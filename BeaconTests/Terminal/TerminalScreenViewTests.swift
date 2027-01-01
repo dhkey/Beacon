@@ -12,7 +12,8 @@ struct TerminalScreenViewTests {
         screen.write((1...9).map { "line \($0)\r\n" }.joined())
         screen.write("open /tmp/some-file.txt")
         view = TerminalScreenNSView(screen: screen)
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 80), styleMask: [], backing: .buffered, defer: true)
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 80), styleMask: [], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentView = view
         view.pasteboard = NSPasteboard(name: .init("BeaconTests-\(UUID().uuidString)"))
@@ -22,11 +23,15 @@ struct TerminalScreenViewTests {
         _ characters: String, ignoringModifiers: String? = nil, keyCode: UInt16 = 0,
         _ modifiers: NSEvent.ModifierFlags = [], isRepeated: Bool = false
     ) throws {
-        view.keyDown(with: try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
-            context: nil, characters: characters, charactersIgnoringModifiers: ignoringModifiers ?? characters, isARepeat: isRepeated,
-            keyCode: keyCode
-        )))
+        view.keyDown(
+            with: try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                    windowNumber: window.windowNumber,
+                    context: nil, characters: characters, charactersIgnoringModifiers: ignoringModifiers ?? characters,
+                    isARepeat: isRepeated,
+                    keyCode: keyCode
+                )))
     }
 
     private func mouse(_ type: NSEvent.EventType, row: CGFloat, column: CGFloat, clicks: Int = 1) throws -> NSEvent {
@@ -35,10 +40,11 @@ struct TerminalScreenViewTests {
             x: TerminalMetrics.horizontalInset + column * cell.width,
             y: TerminalMetrics.verticalInset + (row + 0.5) * cell.height
         )
-        return try #require(NSEvent.mouseEvent(
-            with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: 0,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1
-        ))
+        return try #require(
+            NSEvent.mouseEvent(
+                with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: 1
+            ))
     }
 
     private func copiedText() -> String? {

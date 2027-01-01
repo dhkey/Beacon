@@ -6,30 +6,42 @@ import Testing
 struct UpdateReleaseTests {
 
     @Test func releaseUsesTheTaggedArchiveItsDigestAndSignature() throws {
-        let release = try Updater.release(from: ReleaseFixture.feed(tag: "v1.5.0", assets: [
-            ("Beacon-v1.5.0.dmg", "sha256:00"),
-            ("Beacon-v1.5.0.zip", "sha256:ABC123"),
-            ("Beacon-v1.5.0.zip.sig", "sha256:01")
-        ]))
+        let release = try Updater.release(
+            from: ReleaseFixture.feed(
+                tag: "v1.5.0",
+                assets: [
+                    ("Beacon-v1.5.0.dmg", "sha256:00"),
+                    ("Beacon-v1.5.0.zip", "sha256:ABC123"),
+                    ("Beacon-v1.5.0.zip.sig", "sha256:01")
+                ]))
         #expect(release.version == "1.5.0")
         #expect(release.pageURL == URL(string: "https://github.com/dhkey/Beacon/releases/tag/v1.5.0"))
         // The feed's own addresses point to example.com and are ignored.
-        #expect(release.archive == Updater.Release.Archive(
-            url: URL(string: "https://github.com/dhkey/Beacon/releases/download/v1.5.0/Beacon-v1.5.0.zip")!,
-            sha256: "abc123",
-            signatureURL: URL(string: "https://github.com/dhkey/Beacon/releases/download/v1.5.0/Beacon-v1.5.0.zip.sig")!
-        ))
+        #expect(
+            release.archive
+                == Updater.Release.Archive(
+                    url: URL(string: "https://github.com/dhkey/Beacon/releases/download/v1.5.0/Beacon-v1.5.0.zip")!,
+                    sha256: "abc123",
+                    signatureURL: URL(
+                        string: "https://github.com/dhkey/Beacon/releases/download/v1.5.0/Beacon-v1.5.0.zip.sig")!
+                ))
 
-        let unsigned = try Updater.release(from: ReleaseFixture.feed(tag: "v1.5.0", assets: [
-            ("Beacon-v1.5.0.zip", "sha256:00"),
-            ("Beacon-v1.5.0.dmg.sig", "sha256:01")
-        ]))
+        let unsigned = try Updater.release(
+            from: ReleaseFixture.feed(
+                tag: "v1.5.0",
+                assets: [
+                    ("Beacon-v1.5.0.zip", "sha256:00"),
+                    ("Beacon-v1.5.0.dmg.sig", "sha256:01")
+                ]))
         #expect(unsigned.archive != nil)
         #expect(unsigned.archive?.signatureURL == nil)
 
-        let withoutDigest = try Updater.release(from: ReleaseFixture.feed(tag: "v1.5.0", assets: [
-            ("Beacon-v1.5.0.zip", nil)
-        ]))
+        let withoutDigest = try Updater.release(
+            from: ReleaseFixture.feed(
+                tag: "v1.5.0",
+                assets: [
+                    ("Beacon-v1.5.0.zip", nil)
+                ]))
         #expect(withoutDigest.archive == nil)
         #expect(try Updater.release(from: ReleaseFixture.feed(tag: "v1.5.0", assets: [])).archive == nil)
     }

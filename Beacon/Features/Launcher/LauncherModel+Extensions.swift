@@ -39,7 +39,8 @@ extension LauncherModel {
 
     func runExtensionCommand(extensionID: String, commandID: String) {
         guard let installedExtension = extensions.installedExtension(withID: extensionID),
-              let command = installedExtension.manifest.commands.first(where: { $0.id == commandID }) else { return }
+            let command = installedExtension.manifest.commands.first(where: { $0.id == commandID })
+        else { return }
 
         guard extensions.settings.isComplete(for: installedExtension) else {
             openExtensionSettings(extensionID)

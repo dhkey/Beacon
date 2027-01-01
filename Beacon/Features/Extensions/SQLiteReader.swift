@@ -23,9 +23,11 @@ nonisolated enum SQLiteReader {
                 self.init(path: location, isImmutable: false)
                 return
             }
-            let parts = location.dropFirst("file:".count).split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+            let parts = location.dropFirst("file:".count).split(
+                separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
             guard let path = parts[0].removingPercentEncoding, path.hasPrefix("/"),
-                  parts.count == 1 || parts[1] == "immutable=1" else {
+                parts.count == 1 || parts[1] == "immutable=1"
+            else {
                 throw Failure(errorDescription: "Only “?immutable=1” may follow the path of a database.")
             }
             self.init(path: path, isImmutable: parts.count == 2)
@@ -75,21 +77,27 @@ nonisolated enum SQLiteReader {
     }
 
     /// A query can run forever, for example with a recursive expression. The deadline must outlive the queries.
-    private static func interruptQueries(of database: OpaquePointer?, after deadline: UnsafeMutablePointer<TimeInterval>) {
-        sqlite3_progress_handler(database, instructionsBetweenDeadlineChecks, { deadline in
-            guard let deadline = deadline?.assumingMemoryBound(to: TimeInterval.self).pointee else { return 1 }
-            return ProcessInfo.processInfo.systemUptime > deadline ? 1 : 0
-        }, deadline)
+    private static func interruptQueries(
+        of database: OpaquePointer?, after deadline: UnsafeMutablePointer<TimeInterval>
+    ) {
+        sqlite3_progress_handler(
+            database, instructionsBetweenDeadlineChecks,
+            { deadline in
+                guard let deadline = deadline?.assumingMemoryBound(to: TimeInterval.self).pointee else { return 1 }
+                return ProcessInfo.processInfo.systemUptime > deadline ? 1 : 0
+            }, deadline)
     }
 
     /// Attaching a database would reach files the extension may not read, so only plain queries are allowed.
     private static func allowOnlyPlainQueries(of database: OpaquePointer?) {
-        sqlite3_set_authorizer(database, { _, action, _, _, _, _ in
-            switch action {
-            case SQLITE_SELECT, SQLITE_READ, SQLITE_FUNCTION, SQLITE_RECURSIVE: SQLITE_OK
-            default: SQLITE_DENY
-            }
-        }, nil)
+        sqlite3_set_authorizer(
+            database,
+            { _, action, _, _, _, _ in
+                switch action {
+                case SQLITE_SELECT, SQLITE_READ, SQLITE_FUNCTION, SQLITE_RECURSIVE: SQLITE_OK
+                default: SQLITE_DENY
+                }
+            }, nil)
     }
 
     private static func rows(of statement: OpaquePointer?, in database: OpaquePointer?) throws -> [[String: Any]] {

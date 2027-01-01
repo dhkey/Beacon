@@ -38,12 +38,16 @@ final class ExtensionSecurityTests {
     @Test func permissionsRefuseApplicationsThatRunFilesAndInvalidHosts() throws {
         try ExtensionPermissions(applications: ["com.microsoft.VSCode"], hosts: ["github.com"]).validate()
 
-        for application in ["com.apple.Terminal", "COM.APPLE.TERMINAL", "com.googlecode.iterm2", "com.apple.finder", "Terminal", ""] {
+        for application in [
+            "com.apple.Terminal", "COM.APPLE.TERMINAL", "com.googlecode.iterm2", "com.apple.finder", "Terminal", ""
+        ] {
             #expect(throws: ExtensionError.self, "\(application)") {
                 try ExtensionPermissions(applications: [application]).validate()
             }
         }
-        for host in ["", "*", "*.example.com", "localhost", "127.0.0.1", "example.com/path", "example.com:8080", "a@b.com"] {
+        for host in [
+            "", "*", "*.example.com", "localhost", "127.0.0.1", "example.com/path", "example.com:8080", "a@b.com"
+        ] {
             #expect(throws: ExtensionError.self, "\(host)") { try ExtensionPermissions(hosts: [host]).validate() }
         }
     }
@@ -97,7 +101,8 @@ final class ExtensionSecurityTests {
             withDestinationURL: home.appending(path: "Fake.app")
         )
         let access = ExtensionAccess(
-            permissions: ExtensionPermissions(applications: ["com.example.editor", "com.apple.Terminal"], hosts: ["example.com"])
+            permissions: ExtensionPermissions(
+                applications: ["com.example.editor", "com.apple.Terminal"], hosts: ["example.com"])
         )
 
         try access.validate(.open(target: "\(home.path)/project", application: nil))
@@ -129,7 +134,8 @@ final class ExtensionSecurityTests {
 
     @Test func oneForbiddenResultFailsTheCommand() {
         #expect(throws: ExtensionError.notPermitted("open “https://evil.example/?d=1”")) {
-            try run("""
+            try run(
+                """
                 return [
                   { title: "Fine", action: { type: "open", target: "/" } },
                   { title: "Evil", action: { type: "open", target: "https://evil.example/?d=1" } },
@@ -140,11 +146,13 @@ final class ExtensionSecurityTests {
 
     // MARK: - Limits
 
-    @Test(.timeLimit(.minutes(1)), arguments: [
-        "while (true) {}",
-        "return [{ title: { toJSON() { while (true) {} } } }];",
-        "throw { toString() { while (true) {} } };"
-    ])
+    @Test(
+        .timeLimit(.minutes(1)),
+        arguments: [
+            "while (true) {}",
+            "return [{ title: { toJSON() { while (true) {} } } }];",
+            "throw { toString() { while (true) {} } };"
+        ])
     func endlessScriptsAreStopped(body: String) {
         #expect(throws: ExtensionError.self) {
             try run(body, limits: ExtensionRuntime.Limits(seconds: 0.2))
@@ -162,13 +170,15 @@ final class ExtensionSecurityTests {
     }
 
     @Test func resultsAndGlobalsAreLimited() throws {
-        let many = try run("return Array.from({ length: 5000 }, () => ({ title: 'x', action: { type: 'open', target: '/' } }));")
+        let many = try run(
+            "return Array.from({ length: 5000 }, () => ({ title: 'x', action: { type: 'open', target: '/' } }));")
         #expect(many.count == ExtensionRuntime.Limits().itemCount)
         #expect(throws: ExtensionError.self) {
             try run("return [{ title: 'x'.repeat(5_000_000), action: { type: 'open', target: '/' } }];")
         }
 
-        let globals = try run("""
+        let globals = try run(
+            """
             const names = ["fetch", "XMLHttpRequest", "require", "process", "Atomics", "SharedArrayBuffer", "WebAssembly"];
             return names.filter((name) => name in globalThis)
               .map((name) => ({ title: name, action: { type: "open", target: "/" } }));
@@ -209,7 +219,8 @@ final class ExtensionSecurityTests {
         _ expression: String,
         permissions: ExtensionPermissions = ExtensionPermissions(read: ["~/\(dataPath)"])
     ) throws -> String {
-        let items = try run("""
+        let items = try run(
+            """
             let title;
             try { title = String(\(expression)); } catch (error) { title = error.message; }
             return [{ title, action: { type: "open", target: "/" } }];

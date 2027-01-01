@@ -16,7 +16,8 @@ struct ResultSelection: Equatable {
         let settingsButtonPosition = resultCount
         let currentPosition = isSettingsButtonSelected ? settingsButtonPosition : index
         let goesAround = wraps && currentPosition == 0 && offset < 0
-        let nextPosition = goesAround
+        let nextPosition =
+            goesAround
             ? settingsButtonPosition
             : min(max(currentPosition + offset, 0), settingsButtonPosition)
         return ResultSelection(

@@ -34,11 +34,11 @@ final class ExtensionSettings {
 
     /// A debug build is another application to the keychain, so it could not read the files of the released Beacon.
     nonisolated static var defaultDirectory: URL {
-#if DEBUG
+        #if DEBUG
         URL.applicationSupportDirectory.appending(path: "Beacon/Debug/ExtensionSettings", directoryHint: .isDirectory)
-#else
+        #else
         URL.applicationSupportDirectory.appending(path: "Beacon/ExtensionSettings", directoryHint: .isDirectory)
-#endif
+        #endif
     }
 
     private var values: [String: [String: String]] = [:]
@@ -114,7 +114,8 @@ final class ExtensionSettings {
         return installedExtension.settings.reduce(into: [:]) { values, setting in
             let (first, second) = setting.isSecret ? (secrets, readable) : (readable, secrets)
             guard let value = first[setting.id] ?? second[setting.id],
-                  Self.type(of: value, savedAs: readable[Self.typeID(of: setting.id)]) == setting.type else { return }
+                Self.type(of: value, savedAs: readable[Self.typeID(of: setting.id)]) == setting.type
+            else { return }
             values[setting.id] = Self.value(from: value, for: setting.type)
         }
     }
@@ -146,7 +147,7 @@ final class ExtensionSettings {
     ) throws {
         do {
             try loadSecretsIfNeeded()
-        } catch where !setting.isSecret {}
+        } catch  where !setting.isSecret {}
         var readable = values[extensionID] ?? [:]
         var secrets = secrets[extensionID] ?? [:]
         readable[setting.id] = setting.isSecret ? nil : value
@@ -197,9 +198,10 @@ final class ExtensionSettings {
         switch type {
         case .url:
             guard let url = URL(string: text),
-                  url.scheme?.lowercased() == "https",
-                  url.host()?.contains(".") == true,
-                  url.user == nil, url.password == nil else { return nil }
+                url.scheme?.lowercased() == "https",
+                url.host()?.contains(".") == true,
+                url.user == nil, url.password == nil
+            else { return nil }
             return url.absoluteString
         case .secret:
             // Anything else, such as a line break, could add another header.

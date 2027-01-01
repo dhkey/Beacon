@@ -74,17 +74,19 @@ struct ExtensionResults {
     ) -> [ResultOption] {
         var options: [ResultOption] = []
         if !listing.isInstalled || isUpdateAvailable {
-            options.append(ResultOption(
-                title: listing.isInstalled ? "Update" : "Install",
-                symbolName: "arrow.down.circle",
-                action: .installExtension(listing)
-            ))
+            options.append(
+                ResultOption(
+                    title: listing.isInstalled ? "Update" : "Install",
+                    symbolName: "arrow.down.circle",
+                    action: .installExtension(listing)
+                ))
         }
-        options.append(ResultOption(
-            title: isShowingPermissions ? "Hide Permissions" : "Show Permissions",
-            symbolName: "lock.shield",
-            action: .togglePermissions(listing)
-        ))
+        options.append(
+            ResultOption(
+                title: isShowingPermissions ? "Hide Permissions" : "Show Permissions",
+                symbolName: "lock.shield",
+                action: .togglePermissions(listing)
+            ))
         if listing.isInstalled {
             options.append(uninstallOption(forExtension: listing.id))
         }
@@ -109,7 +111,8 @@ struct ExtensionResults {
             return image
         }
         guard let path = icon?.file.map({ ExtensionAccess.expandingTilde(in: $0) }),
-              FileManager.default.fileExists(atPath: path) else { return nil }
+            FileManager.default.fileExists(atPath: path)
+        else { return nil }
         return workspace.icon(forFile: path)
     }
 }

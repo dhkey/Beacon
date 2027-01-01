@@ -30,8 +30,9 @@ nonisolated enum Calculator {
     /// Unlike `isNumber`, rejects superscripts such as `²`.
     fileprivate static func digit(_ character: Character) -> Character? {
         guard character.unicodeScalars.count == 1,
-              character.unicodeScalars.first?.properties.numericType == .decimal,
-              let value = character.wholeNumberValue else { return nil }
+            character.unicodeScalars.first?.properties.numericType == .decimal,
+            let value = character.wholeNumberValue
+        else { return nil }
         return Character(String(value))
     }
 
@@ -158,7 +159,8 @@ nonisolated enum Calculator {
                 return constant
             }
             guard let function = Self.functions[name], consume("("), let argument = parseSum(),
-                  consume(")") || isAtEnd() else { return nil }
+                consume(")") || isAtEnd()
+            else { return nil }
             usesOperator = true
             return function(argument)
         }
@@ -170,7 +172,8 @@ nonisolated enum Calculator {
                 if let digit = Calculator.digit(character) {
                     literal.append(digit)
                 } else if !hasDecimalSeparator, !literal.isEmpty, isGroupingSeparator(character),
-                          isGroupOfThreeDigits(after: position) {
+                    isGroupOfThreeDigits(after: position)
+                {
                     position += 1
                     continue
                 } else if !hasDecimalSeparator, character == "." || character == ",", isDigit(at: position + 1) {

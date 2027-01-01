@@ -21,9 +21,10 @@ struct TerminalParserTests {
     @Test func controlSequencesAreTakenApart() {
         #expect(events("\u{1B}[H") == [.controlSequence(.init(final: "H"))])
         #expect(events("\u{1B}[?25;7l") == [.controlSequence(.init(final: "l", prefix: "?", values: [[25], [7]]))])
-        #expect(events("\u{1B}[38:2::4;;7m") == [
-            .controlSequence(.init(final: "m", values: [[38, 2, 0, 4], [0], [7]]))
-        ])
+        #expect(
+            events("\u{1B}[38:2::4;;7m") == [
+                .controlSequence(.init(final: "m", values: [[38, 2, 0, 4], [0], [7]]))
+            ])
         #expect(events("\u{1B}[2 q") == [.controlSequence(.init(final: "q", intermediates: " ", values: [[2]]))])
         #expect(events("\u{1B}[1\n0A") == [.control(0x0A), .controlSequence(.init(final: "A", values: [[10]]))])
 

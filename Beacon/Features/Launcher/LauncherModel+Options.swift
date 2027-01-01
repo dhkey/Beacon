@@ -4,7 +4,8 @@ extension LauncherModel {
     }
 
     func options(for result: LauncherResult) -> [ResultOption] {
-        let favorite = !isShowingPage && result.canBeFavorite
+        let favorite =
+            !isShowingPage && result.canBeFavorite
             ? [ResultOption.toggleFavorite(isFavorite: isFavorite(result))]
             : []
         return switch result.target {
@@ -19,11 +20,13 @@ extension LauncherModel {
         case .extensionItem(let item):
             extensionResults.options(for: item)
         case .extensionListing(let listing):
-            extensions.busyExtensionIDs.contains(listing.id) ? [] : ExtensionResults.options(
-                for: listing,
-                isUpdateAvailable: extensions.isUpdateAvailable(for: listing.id),
-                isShowingPermissions: listingIDShowingPermissions == listing.id
-            ) + settingsOptions(forExtension: listing.id)
+            extensions.busyExtensionIDs.contains(listing.id)
+                ? []
+                : ExtensionResults.options(
+                    for: listing,
+                    isUpdateAvailable: extensions.isUpdateAvailable(for: listing.id),
+                    isShowingPermissions: listingIDShowingPermissions == listing.id
+                ) + settingsOptions(forExtension: listing.id)
         case .clipboardEntry(let entry):
             ClipboardResults.options(for: entry)
         case .terminal:
@@ -32,14 +35,16 @@ extension LauncherModel {
             favorite + SavedCommandResults.options(for: command)
         case .saveCommand:
             []
-        case .settings, .extensions, .clipboardHistory, .newSavedCommand, .copy, .reloadExchangeRates, .checkForUpdates, .update:
+        case .settings, .extensions, .clipboardHistory, .newSavedCommand, .copy, .reloadExchangeRates, .checkForUpdates,
+            .update:
             favorite
         }
     }
 
     private func settingsOptions(forExtension id: String) -> [ResultOption] {
         guard let installedExtension = extensions.installedExtension(withID: id),
-              installedExtension.hasSettingsPage else { return [] }
+            installedExtension.hasSettingsPage
+        else { return [] }
         return [ExtensionResults.settingsOption(forExtension: id)]
     }
 }

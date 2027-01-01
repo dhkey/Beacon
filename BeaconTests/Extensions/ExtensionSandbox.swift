@@ -45,14 +45,16 @@ final class ExtensionSandbox: Sendable {
     }
 
     func install(_ manifest: ExtensionManifest, script: String = ExtensionScript.recentItems) throws {
-        try write(manifest, script: script, to: installedDirectory.appending(path: manifest.id, directoryHint: .isDirectory))
+        try write(
+            manifest, script: script, to: installedDirectory.appending(path: manifest.id, directoryHint: .isDirectory))
     }
 
     func publish(_ manifest: ExtensionManifest, asExtension catalogID: String? = nil) throws {
         let id = catalogID ?? manifest.id
         let folder = try publishFiles(of: manifest, script: ExtensionScript.recentItems, asExtension: id)
         let permissions = try manifest.permissions.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
-        try publishCatalog("""
+        try publishCatalog(
+            """
             { "extensions": [
               {
                 "id": "\(id)", "name": "\(manifest.name)", "description": "", "version": "\(manifest.version)",

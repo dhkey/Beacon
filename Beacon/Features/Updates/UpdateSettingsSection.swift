@@ -15,7 +15,8 @@ struct UpdateSettingsSection: View {
         VStack(alignment: .leading, spacing: 0) {
             SettingsRow(
                 title: "Install updates automatically",
-                detail: "Download new versions from GitHub and relaunch Beacon while you aren’t using it. When this is off, a new version appears as the last result in the launcher.",
+                detail:
+                    "Download new versions from GitHub and relaunch Beacon while you aren’t using it. When this is off, a new version appears as the last result in the launcher.",
                 scheme: scheme
             ) {
                 Toggle("Install updates automatically", isOn: Bindable(updater).automaticallyInstallsUpdates)

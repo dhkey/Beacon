@@ -21,19 +21,24 @@ struct GeneralSettingsSection: View {
                 BeaconPicker(
                     title: "Theme",
                     options: AppTheme.allCases,
-                    selection: Binding { model.appearance.theme } set: { model.select($0) },
+                    selection: Binding {
+                        model.appearance.theme
+                    } set: {
+                        model.select($0)
+                    },
                     scheme: scheme,
                     name: \.displayName
                 )
-                    .accessibilityIdentifier("themePicker")
-                    .settingsControl(.theme, in: model)
+                .accessibilityIdentifier("themePicker")
+                .settingsControl(.theme, in: model)
             }
 
             BeaconRule(scheme: scheme)
 
             SettingsRow(
                 title: "Open shortcut",
-                detail: "Show or hide Beacon from anywhere in macOS. Click the field or press Return on it, then press a key combination or double-tap a modifier.",
+                detail:
+                    "Show or hide Beacon from anywhere in macOS. Click the field or press Return on it, then press a key combination or double-tap a modifier.",
                 scheme: scheme
             ) {
                 VStack(alignment: .trailing, spacing: 8) {
@@ -42,9 +47,9 @@ struct GeneralSettingsSection: View {
                         isRecording: model.isRecordingShortcut,
                         onRecordingChange: model.shortcutRecordingChanged
                     ) { shortcuts.shortcut = $0 }
-                        .frame(width: 190, height: 28)
-                        .accessibilityIdentifier("shortcutRecorder")
-                        .settingsControl(.shortcut, in: model)
+                    .frame(width: 190, height: 28)
+                    .accessibilityIdentifier("shortcutRecorder")
+                    .settingsControl(.shortcut, in: model)
 
                     Button("Reset to default") { model.activate(.resetShortcut) }
                         .buttonStyle(BeaconButtonStyle(scheme: scheme))
@@ -67,12 +72,16 @@ struct GeneralSettingsSection: View {
             ) {
                 Toggle(
                     "Open at login",
-                    isOn: Binding { model.loginItem.isEnabled } set: { model.loginItem.setEnabled($0) }
+                    isOn: Binding {
+                        model.loginItem.isEnabled
+                    } set: {
+                        model.loginItem.setEnabled($0)
+                    }
                 )
-                    .labelsHidden()
-                    .toggleStyle(BeaconToggleStyle(scheme: scheme))
-                    .accessibilityIdentifier("openAtLoginToggle")
-                    .settingsControl(.openAtLogin, in: model)
+                .labelsHidden()
+                .toggleStyle(BeaconToggleStyle(scheme: scheme))
+                .accessibilityIdentifier("openAtLoginToggle")
+                .settingsControl(.openAtLogin, in: model)
             }
         }
     }
